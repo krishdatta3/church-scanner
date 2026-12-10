@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Church Membership & Scanner</title>
+  <script src="https://unpkg.com/html5-qrcode" type="text/javascript"></script>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; padding: 12px;
+      background: #f0f2f5;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+      display: flex; flex-direction: column; align-items: center; min-height: 100vh;
+    }
+    .card {
+      background: #ffffff; width: 100%; max-width: 480px;
+      padding: 22px 18px; border-radius: 18px;
+      box-shadow: 0 4px 20px rgba(0,0,0,0.08);
+      text-align: center; border-top: 6px solid #1a237e;
+      position: relative;
+    }
+    .top-bar {
+      display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;
+    }
+    .btn-mode {
+      background: #1a237e; color: #fff; border: none;
+      padding: 8px 14px; border-radius: 20px; font-size: 13px; font-weight: 700; cursor: pointer;
+    }
+    .btn-mode.active-admin { background: #2e7d32; }
+    .org-title {
+      font-size: 16px; font-weight: 800; color: #1a237e;
+      margin: 4px 0; text-transform: uppercase; line-height: 1.35;
+    }
+    .sub-title { font-size: 13px; font-weight: 600; color: #666; }
+    .divider { border: 0; border-top: 1px solid #edf0f5; margin: 14px 0; }
+    
+    /* Scanner Box */
+    #scannerSection { display: none; margin-top: 10px; }
+    #reader { width: 100%; border-radius: 12px; overflow: hidden; border: 2px solid #1a237e; }
+    .scan-status {
+      margin-top: 12px; padding: 14px; border-radius: 12px;
+      font-weight: 700; font-size: 16px; background: #e8eaf6; color: #1a237e;
+    }
+    .status-success { background: #2e7d32 !important; color: #fff !important; }
+    .status-warn { background: #f57f17 !important; color: #fff !important; }
+    .status-error { background: #c62828 !important; color: #fff !important; }
+
+    /* ID Card Styles */
+    .photo-container {
+      margin: 6px auto 12px; width: 105px; height: 105px;
+      border-radius: 50%; padding: 3px; border: 3px solid #1a237e;
+    }
+    .photo-container img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; }
+    .name { font-size: 22px; font-weight: 800; color: #111; margin: 4px 0 6px; }
+    .desig-tag {
+      display: inline-block; background: #fff3e0; color: #e65100;
+      padding: 4px 14px; border-radius: 16px; font-size: 13px; font-weight: 700; margin-bottom: 6px;
+    }
+    .id-tag {
+      display: inline-block; background: #e8eaf6; color: #283593;
+      padding: 4px 12px; border-radius: 12px; font-size: 13px; font-weight: 700; margin-bottom: 12px;
+    }
+    .details-table { width: 100%; text-align: left; font-size: 14.5px; border-collapse: collapse; }
+    .details-table td { padding: 8px 6px; border-bottom: 1px solid #f2f4f7; }
+    .label { color: #555; font-weight: 600; width: 36%; }
+    .val { color: #111; font-weight: 600; width: 64%; word-break: break-word; }
+    .badge-active {
+      margin-top: 16px; padding: 11px; background: #e8f5e9; color: #2e7d32;
+      border-radius: 10px; font-weight: 800; font-size: 14px;
+    }
+    .badge-expired {
+      margin-top: 16px; padding: 11px; background: #ffebee; color: #c62828;
+      border-radius: 10px; font-weight: 800; font-size: 14px;
+    }
+    .loader { padding: 30px; font-weight: 700; color: #1a237e; }
+  </style>
+</head>
+<body>
+
+  <div class="card">
+    <div class="top-bar">
+      <button class="btn-mode" id="scanToggleBtn" onclick="toggleScanner()">📷 Open Live Scanner</button>
+      <button class="btn-mode" id="adminBtn" onclick="toggleAdmin()">🔒 Admin: OFF</button>
+    </div>
+
+    <div class="org-title">All India Eternal Living Light Church Foundation</div>
+    <div class="sub-title" id="pageSubTitle">Digital Membership Verification</div>
+    <hr class="divider">
+
+    <!-- LIVE CAMERA SCANNER SECTION -->
+    <div id="scannerSection">
+      <div id="reader"></div>
+      <div id="scanResultBox" class="scan-status">Point camera at Member QR Code</div>
+    </div>
+
+    <!-- LOADING / MESSAGE -->
+    <div id="messageBox" class="loader">Scan a QR code or open a Member ID link.</div>
+
+    <!-- MEMBER ID CARD SECTION -->
+    <div id="cardSection" style="display:none;">
+      <div class="photo-container">
+        <img id="mPhoto" src="" alt="Photo">
+      </div>
+      <div class="name" id="mName"></div>
+      <div><span class="desig-tag" id="mDesig"></span></div>
+      <div><span class="id-tag" id="mId"></span></div>
+
+      <table class="details-table">
+        <tr><td class="label">Care of:</td><td class="val" id="mCareOf"></td></tr>
+        <tr><td class="label">Gender:</td><td class="val" id="mGender"></td></tr>
+        <tr><td class="label">Date of Birth:</td><td class="val" id="mDob"></td></tr>
+        <tr><td class="label">UID:</td><td class="val" id="mUid"></td></tr>
+        <tr><td class="label">Branch:</td><td class="val" id="mBranch"></td></tr>
+        <tr><td class="label">Mobile:</td><td class="val" id="mMobile"></td></tr>
+        <tr><td class="label">Address:</td><td class="val" id="mAddress"></td></tr>
+        <tr><td class="label">Valid Upto:</td><td class="val" id="mValid"></td></tr>
+      </table>
+
+      <div id="mStatusBadge"></div>
+    </div>
+  </div>
+
+  <script>
+    // 👇 यहाँ अपना Google Apps Script Web App URL पेस्ट करें
+    const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbydwL0z_vqimEBH0-rU0UHkHDgB5oAQKGIX4nPJO4tBG86NcR_0XhIwMz6QUoTNqGR0/exec";
+
+    let html5QrCode = null;
+    let isScanning = false;
+    let isProcessingScan = false;
+    let lastScannedId = "";
+    let lastScanTime = 0;
+
+    function updateAdminUI() {
+      const pin = localStorage.getItem("church_admin_pin");
+      const btn = document.getElementById("adminBtn");
+      if (pin) {
+        btn.innerText = "🔓 Admin: ON";
+        btn.classList.add("active-admin");
+      } else {
+        btn.innerText = "🔒 Admin: OFF";
+        btn.classList.remove("active-admin");
+      }
+    }
+
+    function toggleAdmin() {
+      const currentPin = localStorage.getItem("church_admin_pin");
+      if (currentPin) {
+        if (confirm("Admin Scanner Mode band karein?")) {
+          localStorage.removeItem("church_admin_pin");
+          updateAdminUI();
+        }
+      } else {
+        const input = prompt("Church Office Admin PIN daalein:");
+        if (input && input.trim() === "2406") {
+          localStorage.setItem("church_admin_pin", "2406");
+          updateAdminUI();
+          alert("Admin Mode Active! Ab scan karne par attendance automatically mark hogi.");
+        } else if (input !== null) {
+          alert("Galat PIN!");
+        }
+      }
+    }
+
+    function playBeep(type) {
+      try {
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = type === "success" ? "sine" : "triangle";
+        osc.frequency.setValueAtTime(type === "success" ? 880 : 440, ctx.currentTime);
+        gain.gain.setValueAtTime(0.3, ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.2);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start();
+        osc.stop(ctx.currentTime + 0.2);
+      } catch (e) {}
+    }
+
+    // QR Code se ID extract karega (chahe QR me pura URL ho ya sirf Member ID)
+    function extractIdFromQr(decodedText) {
+      try {
+        if (decodedText.includes("id=")) {
+          const url = new URL(decodedText);
+          return url.searchParams.get("id");
+        }
+      } catch (e) {}
+      return decodedText.trim();
+    }
+
+    async function toggleScanner() {
+      const scannerSec = document.getElementById("scannerSection");
+      const cardSec = document.getElementById("cardSection");
+      const msgBox = document.getElementById("messageBox");
+      const btn = document.getElementById("scanToggleBtn");
+
+      if (!isScanning) {
+        scannerSec.style.display = "block";
+        cardSec.style.display = "none";
+        msgBox.style.display = "none";
+        btn.innerText = "✖ Close Scanner";
+
+        html5QrCode = new Html5Qrcode("reader");
+        try {
+          await html5QrCode.start(
+            { facingMode: "environment" },
+            { fps: 10, qrbox: { width: 240, height: 240 } },
+            onScanSuccess
+          );
+          isScanning = true;
+        } catch (err) {
+          alert("Camera permission denied ya HTTPS error: " + err);
+        }
+      } else {
+        await html5QrCode.stop();
+        scannerSec.style.display = "none";
+        btn.innerText = "📷 Open Live Scanner";
+        isScanning = false;
+      }
+    }
+
+    async function onScanSuccess(decodedText) {
+      const memberId = extractIdFromQr(decodedText);
+      if (!memberId || isProcessingScan) return;
+
+      // Ek hi QR ko 3 second ke andar dobara scan hone se rokna
+      const now = Date.now();
+      if (memberId === lastScannedId && (now - lastScanTime) < 3000) return;
+
+      isProcessingScan = true;
+      lastScannedId = memberId;
+      lastScanTime = now;
+
+      const statusBox = document.getElementById("scanResultBox");
+      statusBox.className = "scan-status";
+      statusBox.innerText = "⏳ Checking ID: " + memberId + "...";
+
+      const pin = localStorage.getItem("church_admin_pin");
+      const action = pin ? "scan" : "get";
+      const fetchUrl = `${SCRIPT_URL}?action=${action}&id=${encodeURIComponent(memberId)}&pin=${encodeURIComponent(pin || "")}`;
+
+      try {
+        const res = await fetch(fetchUrl);
+        const data = await res.json();
+
+        if (data.status === "success") {
+          playBeep("success");
+          statusBox.className = "scan-status status-success";
+          statusBox.innerHTML = `✓ ENTRY RECORDED<br>${data.member.name} (${data.member.branch})<br><small>${data.time}</small>`;
+        } else if (data.status === "already_marked") {
+          playBeep("warn");
+          statusBox.className = "scan-status status-warn";
+          statusBox.innerHTML = `ℹ️ ALREADY RECORDED<br>${data.member.name}<br><small>Marked at: ${data.time}</small>`;
+        } else if (data.status === "found") {
+          playBeep("success");
+          await toggleScanner(); // Camera band karke ID card dikhao
+          renderMemberCard(data.member);
+        } else if (data.status === "unauthorized") {
+          localStorage.removeItem("church_admin_pin");
+          updateAdminUI();
+          statusBox.className = "scan-status status-error";
+          statusBox.innerText = "⚠️ Invalid Admin PIN! Admin Mode Off.";
+        } else {
+          playBeep("warn");
+          statusBox.className = "scan-status status-error";
+          statusBox.innerText = "❌ Member Not Found: " + memberId;
+        }
+      } catch (err) {
+        statusBox.className = "scan-status status-error";
+        statusBox.innerText = "⚠️ Network Error! Check Internet.";
+      }
+
+      setTimeout(() => { isProcessingScan = false; }, 1000);
+    }
+
+    function renderMemberCard(m) {
+      document.getElementById("messageBox").style.display = "none";
+      document.getElementById("cardSection").style.display = "block";
+
+      const isFemale = (m.gender || "").toLowerCase() === "female";
+      const fallbackAvatar = isFemale
+        ? "https://cdn-icons-png.flaticon.com/512/3135/3135789.png"
+        : "https://cdn-icons-png.flaticon.com/512/3135/3135715.png";
+
+      const imgEl = document.getElementById("mPhoto");
+      imgEl.src = m.photoUrl || fallbackAvatar;
+      imgEl.onerror = () => { imgEl.src = fallbackAvatar; };
+
+      document.getElementById("mName").innerText = m.name;
+      document.getElementById("mDesig").innerText = m.designation;
+      document.getElementById("mId").innerText = "ID: " + m.memberId;
+      document.getElementById("mCareOf").innerText = m.careOf;
+      document.getElementById("mGender").innerText = m.gender;
+      document.getElementById("mDob").innerText = m.dob;
+      document.getElementById("mUid").innerText = m.uid;
+      document.getElementById("mBranch").innerText = m.branch;
+      document.getElementById("mMobile").innerText = m.mobile;
+      document.getElementById("mAddress").innerText = m.address;
+      document.getElementById("mValid").innerText = m.validUpto;
+
+      const badge = document.getElementById("mStatusBadge");
+      if (m.isExpired) {
+        badge.className = "badge-expired";
+        badge.innerHTML = "● MEMBERSHIP EXPIRED<br><small>Please contact Church Office to renew.</small>";
+      } else {
+        badge.className = "badge-active";
+        badge.innerText = "● ACTIVE MEMBER";
+      }
+    }
+
+    // Agar URL me direct ?id=123 ke saath link khola gaya ho
+    window.onload = async function() {
+      updateAdminUI();
+      const params = new URLSearchParams(window.location.search);
+      const urlId = params.get("id");
+      if (urlId) {
+        document.getElementById("messageBox").innerText = "⏳ Fetching Member Details...";
+        const res = await fetch(`${SCRIPT_URL}?action=get&id=${encodeURIComponent(urlId)}`);
+        const data = await res.json();
+        if (data.status === "found") {
+          renderMemberCard(data.member);
+        } else {
+          document.getElementById("messageBox").innerText = "❌ Record Not Found / Inactive";
+        }
+      }
+    };
+  </script>
+</body>
+</html>
