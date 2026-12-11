@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>Church Membership, Attendance & Chanda</title>
   <script src="https://unpkg.com/html5-qrcode" type="text/javascript"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
   <style>
     * { box-sizing: border-box; }
     body {
@@ -90,6 +91,21 @@
     .receipt-amount { font-size: 28px; font-weight: 900; color: #2e7d32; margin: 8px 0; }
     .receipt-table { width: 100%; text-align: left; font-size: 13.5px; margin-top: 10px; border-collapse: collapse; }
     .receipt-table td { padding: 5px 4px; border-bottom: 1px solid #e6ee9c; }
+    .receipt-actions {
+      display: flex; flex-direction: column; gap: 8px; margin-top: 14px;
+    }
+    .btn-share-wa {
+      background: #25D366; color: #fff; border: none; padding: 11px 16px;
+      border-radius: 22px; font-size: 14px; font-weight: 800; cursor: pointer; width: 100%;
+    }
+    .btn-share-img {
+      background: #1565c0; color: #fff; border: none; padding: 11px 16px;
+      border-radius: 22px; font-size: 14px; font-weight: 800; cursor: pointer; width: 100%;
+    }
+    .btn-next-entry {
+      background: #2e7d32; color: #fff; border: none; padding: 10px 16px;
+      border-radius: 22px; font-size: 13.5px; font-weight: 700; cursor: pointer; width: 100%;
+    }
 
     /* ID Card Styles */
     .photo-container {
@@ -192,6 +208,9 @@
 
       <!-- Digital Receipt Display -->
       <div id="receiptBox" class="receipt-box">
+        <div style="font-size:11px; font-weight:800; color:#1a237e; text-transform:uppercase; margin-bottom:4px;">
+          ALL INDIA ETERNAL LIVING LIGHT CHURCH FOUNDATION
+        </div>
         <div style="font-weight:800; color:#33691e; font-size:15px;">✓ CONTRIBUTION RECEIPT</div>
         <div style="font-size:12px; color:#555;" id="recNoTime"></div>
         <div class="receipt-amount" id="recAmount"></div>
@@ -202,7 +221,12 @@
           <tr><td><b>Branch:</b></td><td id="recBranch"></td></tr>
           <tr><td><b>Mode:</b></td><td id="recMode"></td></tr>
         </table>
-        <button class="btn-mode" style="margin-top:14px; background:#2e7d32;" onclick="resetChandaForm()">+ Next Family Entry</button>
+
+        <div id="receiptButtons" class="receipt-actions">
+          <button type="button" class="btn-share-wa" onclick="shareReceiptWhatsApp()">📲 Share on WhatsApp</button>
+          <button type="button" class="btn-share-img" id="shareImgBtn" onclick="shareReceiptImage()">🖼️ Share Receipt Photo</button>
+          <button type="button" class="btn-next-entry" onclick="resetChandaForm()">+ Next Family Entry</button>
+        </div>
       </div>
     </div>
 
@@ -244,6 +268,7 @@
     let lastScannedId = "";
     let lastScanTime = 0;
     let selectedMemberForChanda = null;
+    let lastReceiptData = null;
 
     function updateAdminUI() {
       const pin = localStorage.getItem("church_admin_pin");
@@ -317,311 +342,3 @@
           return url.searchParams.get("id");
         }
       } catch (e) {}
-      return decodedText.trim();
-    }
-
-    async function stopScanner() {
-      if (html5QrCode && isScanning) {
-        try { await html5QrCode.stop(); } catch (e) {}
-      }
-      isScanning = false;
-      document.getElementById("scannerSection").style.display = "none";
-      if (scanPurpose === "chanda") {
-        document.getElementById("chandaSection").style.display = "block";
-      } else {
-        document.getElementById("messageBox").style.display = "block";
-      }
-    }
-
-    async function startScannerMode(purpose) {
-      scanPurpose = purpose;
-      if (isScanning) await stopScanner();
-
-      hideAllSections();
-      document.getElementById("scannerSection").style.display = "block";
-      document.getElementById("pageSubTitle").innerText = purpose === "chanda"
-        ? "Scan QR for Chanda Entry"
-        : "Live QR Attendance & Verification";
-
-      const statusBox = document.getElementById("scanResultBox");
-      statusBox.className = "scan-status";
-      statusBox.innerText = "Point camera at Member QR Code";
-
-      html5QrCode = new Html5Qrcode("reader");
-      try {
-        await html5QrCode.start(
-          { facingMode: "environment" },
-          { fps: 10, qrbox: { width: 240, height: 240 } },
-          onScanSuccess
-        );
-        isScanning = true;
-      } catch (err) {
-        alert("Camera error: " + err);
-      }
-    }
-
-    async function onScanSuccess(decodedText) {
-      const memberId = extractIdFromQr(decodedText);
-      if (!memberId || isProcessingScan) return;
-
-      const now = Date.now();
-      if (memberId === lastScannedId && (now - lastScanTime) < 3000) return;
-
-      isProcessingScan = true;
-      lastScannedId = memberId;
-      lastScanTime = now;
-
-      const statusBox = document.getElementById("scanResultBox");
-      statusBox.className = "scan-status";
-      statusBox.innerText = "⏳ Fetching ID: " + memberId + "...";
-
-      const pin = localStorage.getItem("church_admin_pin");
-      const action = (scanPurpose === "attendance" && pin) ? "scan" : "get";
-      const fetchUrl = `${SCRIPT_URL}?action=${action}&id=${encodeURIComponent(memberId)}&pin=${encodeURIComponent(pin || "")}`;
-
-      try {
-        const res = await fetch(fetchUrl);
-        const data = await res.json();
-
-        if (scanPurpose === "chanda") {
-          if (data.status === "found") {
-            playBeep("success");
-            await stopScanner();
-            selectMemberForContribution(data.member);
-          } else {
-            playBeep("warn");
-            statusBox.className = "scan-status status-error";
-            statusBox.innerText = "❌ Member Not Found: " + memberId;
-          }
-        } else {
-          // Normal Attendance / Verification
-          if (data.status === "success") {
-            playBeep("success");
-            statusBox.className = "scan-status status-success";
-            statusBox.innerHTML = `✓ ENTRY RECORDED<br>${data.member.name} (${data.member.branch})<br><small>${data.time}</small>`;
-          } else if (data.status === "already_marked") {
-            playBeep("warn");
-            statusBox.className = "scan-status status-warn";
-            statusBox.innerHTML = `ℹ️ ALREADY RECORDED<br>${data.member.name}<br><small>Marked at: ${data.time}</small>`;
-          } else if (data.status === "found") {
-            playBeep("success");
-            await stopScanner();
-            renderMemberCard(data.member);
-          } else {
-            playBeep("warn");
-            statusBox.className = "scan-status status-error";
-            statusBox.innerText = "❌ Member Not Found: " + memberId;
-          }
-        }
-      } catch (err) {
-        statusBox.className = "scan-status status-error";
-        statusBox.innerText = "⚠️ Network Error!";
-      }
-
-      setTimeout(() => { isProcessingScan = false; }, 1000);
-    }
-
-    // --- CHANDA / CONTRIBUTION LOGIC ---
-    async function openChandaMode() {
-      if (!ensureAdmin()) return;
-      if (isScanning) await stopScanner();
-      hideAllSections();
-      document.getElementById("chandaSection").style.display = "block";
-      document.getElementById("pageSubTitle").innerText = "Family Contribution / Chanda Entry";
-    }
-
-    let searchTimer = null;
-    function handleSearchKey(e) {
-      clearTimeout(searchTimer);
-      if (e.key === "Enter") {
-        searchMembers();
-      } else {
-        searchTimer = setTimeout(searchMembers, 500);
-      }
-    }
-
-    async function searchMembers() {
-      const q = document.getElementById("memberSearchInput").value.trim();
-      const box = document.getElementById("searchResultsBox");
-      if (q.length < 2) {
-        box.style.display = "none";
-        return;
-      }
-      box.style.display = "block";
-      box.innerHTML = "<div style='padding:10px; color:#666;'>⏳ Searching...</div>";
-
-      const pin = localStorage.getItem("church_admin_pin");
-      const res = await fetch(`${SCRIPT_URL}?action=search&query=${encodeURIComponent(q)}&pin=${encodeURIComponent(pin)}`);
-      const data = await res.json();
-
-      if (data.status === "ok" && data.results.length > 0) {
-        box.innerHTML = data.results.map(m => `
-          <div class="search-item" onclick='selectMemberForContribution(${JSON.stringify(m).replace(/'/g, "'")})'>
-            <b>${m.name}</b> <span style="color:#1a237e;">(${m.memberId})</span><br>
-            <small>C/o: ${m.careOf} | Branch: ${m.branch}</small>
-          </div>
-        `).join("");
-      } else {
-        box.innerHTML = "<div style='padding:10px; color:#c62828;'>No matching member found.</div>";
-      }
-    }
-
-    async function selectMemberForContribution(member) {
-      selectedMemberForChanda = member;
-      document.getElementById("searchResultsBox").style.display = "none";
-      document.getElementById("receiptBox").style.display = "none";
-
-      const selBox = document.getElementById("selectedMemberBox");
-      selBox.style.display = "block";
-      document.getElementById("selName").innerText = `${member.name} (${member.memberId})`;
-      document.getElementById("selDetails").innerText = `Family (C/o): ${member.careOf} | Branch: ${member.branch}`;
-
-      document.getElementById("paymentFields").style.display = "block";
-
-      // Check if this family already contributed for this program
-      const warnBox = document.getElementById("dupWarningBox");
-      warnBox.style.display = "block";
-      warnBox.innerText = "⏳ Checking previous family contributions...";
-
-      const program = document.getElementById("programName").value.trim();
-      const pin = localStorage.getItem("church_admin_pin");
-      const url = `${SCRIPT_URL}?action=check_chanda&program=${encodeURIComponent(program)}&memberId=${encodeURIComponent(member.memberId)}&careOf=${encodeURIComponent(member.careOf)}&branch=${encodeURIComponent(member.branch)}&pin=${encodeURIComponent(pin)}`;
-
-      try {
-        const res = await fetch(url);
-        const data = await res.json();
-        if (data.existing) {
-          warnBox.innerHTML = `⚠️ ALERT: Is parivar ne <b>${program}</b> ke liye pehle hi <b>₹${data.existing.amount}</b> jama kar diya hai! (Receipt: ${data.existing.receiptNo}, Paid by: ${data.existing.paidBy})`;
-        } else {
-          warnBox.style.display = "none";
-        }
-      } catch (e) {
-        warnBox.style.display = "none";
-      }
-    }
-
-    async function submitContribution() {
-      if (!selectedMemberForChanda) {
-        alert("Pehle kisi member ko search ya scan karein!");
-        return;
-      }
-      const program = document.getElementById("programName").value.trim();
-      const amount = document.getElementById("chandaAmount").value.trim();
-      const mode = document.getElementById("paymentMode").value;
-      const remarks = document.getElementById("chandaRemarks").value.trim();
-
-      if (!program || !amount || Number(amount) <= 0) {
-        alert("Program ka naam aur sahi Amount (₹) daalein!");
-        return;
-      }
-
-      const btn = document.getElementById("saveChandaBtn");
-      btn.disabled = true;
-      btn.innerText = "⏳ Saving Receipt...";
-
-      const pin = localStorage.getItem("church_admin_pin");
-      const url = `${SCRIPT_URL}?action=contribute&pin=${encodeURIComponent(pin)}`
-        + `&program=${encodeURIComponent(program)}`
-        + `&memberId=${encodeURIComponent(selectedMemberForChanda.memberId)}`
-        + `&name=${encodeURIComponent(selectedMemberForChanda.name)}`
-        + `&careOf=${encodeURIComponent(selectedMemberForChanda.careOf)}`
-        + `&branch=${encodeURIComponent(selectedMemberForChanda.branch)}`
-        + `&amount=${encodeURIComponent(amount)}`
-        + `&mode=${encodeURIComponent(mode)}`
-        + `&remarks=${encodeURIComponent(remarks)}`;
-
-      try {
-        const res = await fetch(url);
-        const data = await res.json();
-
-        if (data.status === "saved") {
-          playBeep("success");
-          const r = data.receipt;
-          document.getElementById("paymentFields").style.display = "none";
-          document.getElementById("selectedMemberBox").style.display = "none";
-          document.getElementById("dupWarningBox").style.display = "none";
-
-          document.getElementById("recNoTime").innerText = `${r.receiptNo} | ${r.timestamp}`;
-          document.getElementById("recAmount").innerText = `₹ ${r.amount}`;
-          document.getElementById("recProgram").innerText = r.program;
-          document.getElementById("recMember").innerText = `${r.name} (${r.memberId})`;
-          document.getElementById("recCareOf").innerText = r.careOf;
-          document.getElementById("recBranch").innerText = r.branch;
-          document.getElementById("recMode").innerText = r.mode;
-
-          document.getElementById("receiptBox").style.display = "block";
-        } else {
-          alert("Error saving contribution!");
-        }
-      } catch (e) {
-        alert("Network error! Please try again.");
-      }
-
-      btn.disabled = false;
-      btn.innerText = "✅ Save Contribution & Generate Receipt";
-    }
-
-    function resetChandaForm() {
-      selectedMemberForChanda = null;
-      document.getElementById("memberSearchInput").value = "";
-      document.getElementById("chandaRemarks").value = "";
-      document.getElementById("receiptBox").style.display = "none";
-      document.getElementById("selectedMemberBox").style.display = "none";
-      document.getElementById("paymentFields").style.display = "none";
-      document.getElementById("dupWarningBox").style.display = "none";
-    }
-
-    // --- RENDER MEMBER CARD ---
-    function renderMemberCard(m) {
-      hideAllSections();
-      document.getElementById("cardSection").style.display = "block";
-
-      const isFemale = (m.gender || "").toLowerCase() === "female";
-      const fallbackAvatar = isFemale
-        ? "https://cdn-icons-png.flaticon.com/512/3135/3135789.png"
-        : "https://cdn-icons-png.flaticon.com/512/3135/3135715.png";
-
-      const imgEl = document.getElementById("mPhoto");
-      imgEl.src = m.photoUrl || fallbackAvatar;
-      imgEl.onerror = () => { imgEl.src = fallbackAvatar; };
-
-      document.getElementById("mName").innerText = m.name;
-      document.getElementById("mDesig").innerText = m.designation;
-      document.getElementById("mId").innerText = "ID: " + m.memberId;
-      document.getElementById("mCareOf").innerText = m.careOf;
-      document.getElementById("mGender").innerText = m.gender;
-      document.getElementById("mDob").innerText = m.dob;
-      document.getElementById("mUid").innerText = m.uid;
-      document.getElementById("mBranch").innerText = m.branch;
-      document.getElementById("mMobile").innerText = m.mobile;
-      document.getElementById("mAddress").innerText = m.address;
-      document.getElementById("mValid").innerText = m.validUpto;
-
-      const badge = document.getElementById("mStatusBadge");
-      if (m.isExpired) {
-        badge.className = "badge-expired";
-        badge.innerHTML = "● MEMBERSHIP EXPIRED<br><small>Please contact Church Office to renew.</small>";
-      } else {
-        badge.className = "badge-active";
-        badge.innerText = "● ACTIVE MEMBER";
-      }
-    }
-
-    window.onload = async function() {
-      updateAdminUI();
-      const params = new URLSearchParams(window.location.search);
-      const urlId = params.get("id");
-      if (urlId) {
-        document.getElementById("messageBox").innerText = "⏳ Fetching Member Details...";
-        const res = await fetch(`${SCRIPT_URL}?action=get&id=${encodeURIComponent(urlId)}`);
-        const data = await res.json();
-        if (data.status === "found") {
-          renderMemberCard(data.member);
-        } else {
-          document.getElementById("messageBox").innerText = "❌ Record Not Found / Inactive";
-        }
-      }
-    };
-  </script>
-</body>
-</html>
