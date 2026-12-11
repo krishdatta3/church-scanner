@@ -25,21 +25,22 @@
       flex-wrap: nowrap;
       justify-content: space-between;
       align-items: center;
-      gap: 5px;
+      gap: 4px;
       margin-bottom: 12px;
       width: 100%;
     }
     .btn-mode {
       flex: 1;
       background: #1a237e; color: #fff; border: none;
-      padding: 8px 4px; border-radius: 18px;
-      font-size: 11.5px; font-weight: 700; cursor: pointer;
+      padding: 8px 2px; border-radius: 16px;
+      font-size: 11px; font-weight: 700; cursor: pointer;
       white-space: nowrap;
       text-align: center;
     }
     .btn-mode.active-admin { background: #2e7d32; }
     .btn-chanda { background: #e65100; }
     .btn-lookup { background: #00695c; display: none; }
+    .btn-report { background: #6a1b9a; display: none; }
     .org-title {
       font-size: 15.5px; font-weight: 800; color: #1a237e;
       margin: 4px 0; text-transform: uppercase; line-height: 1.35;
@@ -63,12 +64,12 @@
     }
 
     /* Form Controls */
-    #chandaSection, #lookupSection { display: none; text-align: left; }
+    #chandaSection, #lookupSection, #reportSection { display: none; text-align: left; }
     .form-group { margin-bottom: 12px; text-align: left; }
     .form-group label { display: block; font-size: 13px; font-weight: 700; color: #333; margin-bottom: 4px; }
     .form-control {
       width: 100%; padding: 10px 12px; border: 1.5px solid #cfd8dc;
-      border-radius: 10px; font-size: 15px; outline: none;
+      border-radius: 10px; font-size: 14.5px; outline: none; background: #fff;
     }
     .form-control:focus { border-color: #1a237e; }
     .search-row { display: flex; gap: 6px; }
@@ -101,6 +102,30 @@
     .btn-submit {
       width: 100%; background: #2e7d32; color: #fff; border: none;
       padding: 13px; border-radius: 12px; font-size: 16px; font-weight: 800; cursor: pointer;
+    }
+
+    /* Report Cards */
+    .report-box {
+      background: #f8f9fa; border: 1.5px solid #e0e0e0; border-radius: 14px;
+      padding: 14px; margin-bottom: 12px;
+    }
+    .report-heading {
+      font-size: 14px; font-weight: 800; color: #1a237e; margin-bottom: 8px;
+      border-bottom: 1px solid #e0e0e0; padding-bottom: 5px;
+    }
+    .stat-grid {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 8px;
+    }
+    .stat-tile {
+      background: #fff; padding: 10px; border-radius: 10px; border: 1px solid #eceff1;
+      text-align: center;
+    }
+    .stat-num { font-size: 20px; font-weight: 900; color: #1a237e; }
+    .stat-lbl { font-size: 11.5px; color: #666; font-weight: 600; }
+    .branch-list { font-size: 13px; color: #333; margin-top: 6px; }
+    .branch-row {
+      display: flex; justify-content: space-between; padding: 4px 0;
+      border-bottom: 1px dashed #e0e0e0;
     }
 
     /* Digital Receipt Card */
@@ -167,7 +192,8 @@
     <div class="top-bar">
       <button class="btn-mode" id="scanToggleBtn" onclick="startScannerMode('attendance')">📷 Scan</button>
       <button class="btn-mode btn-chanda" id="chandaModeBtn" onclick="openChandaMode()">💰 Chanda</button>
-      <button class="btn-mode btn-lookup" id="lookupModeBtn" onclick="openLookupMode()">🪪 Full ID</button>
+      <button class="btn-mode btn-lookup" id="lookupModeBtn" onclick="openLookupMode()">🪪 ID Card</button>
+      <button class="btn-mode btn-report" id="reportModeBtn" onclick="openReportMode()">📊 Report</button>
       <button class="btn-mode" id="adminBtn" onclick="toggleAdmin()">🔒 Admin</button>
     </div>
 
@@ -178,8 +204,9 @@
     <!-- LIVE CAMERA SCANNER SECTION -->
     <div id="scannerSection">
       <div class="form-group" id="attProgramGroup">
-        <label>Program / Event Name (Attendance):</label>
-        <input type="text" id="attProgramName" class="form-control" value="Sunday Service" placeholder="e.g. Christmas Program / Sunday Service" oninput="syncProgramNames(this.value)">
+        <label>Select Program / Event (Attendance):</label>
+        <select id="attProgramSelect" class="form-control" onchange="handleProgramDropdownChange('att')"></select>
+        <input type="text" id="attProgramCustom" class="form-control" style="display:none; margin-top:6px;" placeholder="Type new program name..." oninput="syncCustomProgram(this.value)">
       </div>
 
       <div id="reader"></div>
@@ -200,11 +227,27 @@
       </div>
     </div>
 
+    <!-- LIVE ADMIN REPORT SECTION -->
+    <div id="reportSection">
+      <div class="form-group">
+        <label>Select Program for Summary Report:</label>
+        <div class="search-row">
+          <select id="reportProgramSelect" class="form-control" onchange="loadProgramReport()"></select>
+          <button class="btn-small" style="background:#6a1b9a;" onclick="loadProgramReport()">🔄</button>
+        </div>
+      </div>
+
+      <div id="reportContentBox">
+        <div class="loader">⏳ Loading report...</div>
+      </div>
+    </div>
+
     <!-- CHANDA / CONTRIBUTION SECTION -->
     <div id="chandaSection">
       <div class="form-group">
-        <label>1. Program / Event Name:</label>
-        <input type="text" id="programName" class="form-control" value="Sunday Service" placeholder="e.g. New Year / Christmas" oninput="syncProgramNames(this.value)">
+        <label>1. Select Program / Event:</label>
+        <select id="chandaProgramSelect" class="form-control" onchange="handleProgramDropdownChange('chanda')"></select>
+        <input type="text" id="chandaProgramCustom" class="form-control" style="display:none; margin-top:6px;" placeholder="Type new program name..." oninput="syncCustomProgram(this.value)">
       </div>
 
       <div class="form-group">
@@ -312,24 +355,97 @@
     let lastScanTime = 0;
     let selectedMemberForChanda = null;
     let lastReceiptData = null;
+    let cachedPrograms = ["Sunday Service"];
 
-    function syncProgramNames(val) {
-      document.getElementById("attProgramName").value = val;
-      document.getElementById("programName").value = val;
+    // --- PROGRAM DROPDOWN & SYNC LOGIC ---
+    function populateProgramDropdowns(programsList, selectedVal) {
+      if (programsList && programsList.length > 0) {
+        cachedPrograms = programsList;
+      }
+      const current = selectedVal || getActiveProgramName() || cachedPrograms[0];
+
+      const attSel = document.getElementById("attProgramSelect");
+      const chandaSel = document.getElementById("chandaProgramSelect");
+      const repSel = document.getElementById("reportProgramSelect");
+
+      const optionsHtml = cachedPrograms.map(p => `<option value="${p}">${p}</option>`).join("")
+        + `<option value="__NEW__">+ Add New Program...</option>`;
+
+      attSel.innerHTML = optionsHtml;
+      chandaSel.innerHTML = optionsHtml;
+
+      repSel.innerHTML = cachedPrograms.map(p => `<option value="${p}">${p}</option>`).join("")
+        + `<option value="ALL">📊 All Programs (Combined)</option>`;
+
+      if (cachedPrograms.includes(current)) {
+        attSel.value = current;
+        chandaSel.value = current;
+        repSel.value = current;
+        document.getElementById("attProgramCustom").style.display = "none";
+        document.getElementById("chandaProgramCustom").style.display = "none";
+      }
+    }
+
+    function handleProgramDropdownChange(source) {
+      const sel = document.getElementById(source === "att" ? "attProgramSelect" : "chandaProgramSelect");
+      const otherSel = document.getElementById(source === "att" ? "chandaProgramSelect" : "attProgramSelect");
+      const attCustom = document.getElementById("attProgramCustom");
+      const chandaCustom = document.getElementById("chandaProgramCustom");
+
+      otherSel.value = sel.value;
+
+      if (sel.value === "__NEW__") {
+        attCustom.style.display = "block";
+        chandaCustom.style.display = "block";
+        if (source === "att") attCustom.focus();
+        else chandaCustom.focus();
+      } else {
+        attCustom.style.display = "none";
+        chandaCustom.style.display = "none";
+      }
+    }
+
+    function syncCustomProgram(val) {
+      document.getElementById("attProgramCustom").value = val;
+      document.getElementById("chandaProgramCustom").value = val;
+    }
+
+    function getActiveProgramName() {
+      const sel = document.getElementById("chandaProgramSelect");
+      if (!sel || !sel.value) return "Sunday Service";
+      if (sel.value === "__NEW__") {
+        return document.getElementById("chandaProgramCustom").value.trim() || "General Program";
+      }
+      return sel.value;
+    }
+
+    async function fetchProgramsFromServer() {
+      const pin = localStorage.getItem("church_admin_pin");
+      if (!pin) return;
+      try {
+        const res = await fetch(`${SCRIPT_URL}?action=get_programs&pin=${encodeURIComponent(pin)}`);
+        const data = await res.json();
+        if (data.status === "ok" && data.programs) {
+          populateProgramDropdowns(data.programs);
+        }
+      } catch (e) {}
     }
 
     function updateAdminUI() {
       const pin = localStorage.getItem("church_admin_pin");
       const btn = document.getElementById("adminBtn");
       const lookupBtn = document.getElementById("lookupModeBtn");
+      const reportBtn = document.getElementById("reportModeBtn");
       if (pin) {
         btn.innerText = "🔓 Admin";
         btn.classList.add("active-admin");
         lookupBtn.style.display = "block";
+        reportBtn.style.display = "block";
       } else {
         btn.innerText = "🔒 Admin";
         btn.classList.remove("active-admin");
         lookupBtn.style.display = "none";
+        reportBtn.style.display = "none";
       }
     }
 
@@ -340,6 +456,7 @@
       if (input && input.trim() === "2406") {
         localStorage.setItem("church_admin_pin", "2406");
         updateAdminUI();
+        fetchProgramsFromServer();
         return true;
       } else if (input !== null) {
         alert("Galat PIN!");
@@ -367,6 +484,7 @@
       document.getElementById("scannerSection").style.display = "none";
       document.getElementById("chandaSection").style.display = "none";
       document.getElementById("lookupSection").style.display = "none";
+      document.getElementById("reportSection").style.display = "none";
       document.getElementById("cardSection").style.display = "none";
       document.getElementById("messageBox").style.display = "none";
     }
@@ -464,7 +582,7 @@
 
       const pin = localStorage.getItem("church_admin_pin");
       const action = (scanPurpose === "attendance" && pin) ? "scan" : "get";
-      const attProg = document.getElementById("attProgramName").value.trim() || "General Program";
+      const attProg = getActiveProgramName();
 
       const fetchUrl = `${SCRIPT_URL}?action=${action}&id=${encodeURIComponent(memberId)}&pin=${encodeURIComponent(pin || "")}&program=${encodeURIComponent(attProg)}`;
 
@@ -495,6 +613,9 @@
         } else {
           if (data.status === "success") {
             playBeep("success");
+            if (!cachedPrograms.includes(data.program)) {
+              populateProgramDropdowns([...cachedPrograms, data.program], data.program);
+            }
             statusBox.className = "scan-status status-success";
             statusBox.innerHTML = `✓ ENTRY RECORDED (${data.program})<br>${data.member.name} (${data.member.branch})<br><small>${data.time}</small><br><button class="btn-view-inline" onclick='openCardFromScan(${JSON.stringify(data.member).replace(/'/g, "'")})'>🪪 View Full ID Card</button>`;
           } else if (data.status === "already_marked") {
@@ -522,6 +643,84 @@
     async function openCardFromScan(memberObj) {
       await stopScanner();
       renderMemberCard(memberObj);
+    }
+
+    // --- LIVE ADMIN REPORT MODE ---
+    async function openReportMode() {
+      if (!ensureAdmin()) return;
+      if (isScanning) await stopScanner();
+      hideAllSections();
+      document.getElementById("reportSection").style.display = "block";
+      document.getElementById("pageSubTitle").innerText = "Live Program Summary Report";
+      loadProgramReport();
+    }
+
+    async function loadProgramReport() {
+      const box = document.getElementById("reportContentBox");
+      box.innerHTML = "<div class='loader'>⏳ Calculating live report...</div>";
+
+      const pin = localStorage.getItem("church_admin_pin");
+      const selectedProg = document.getElementById("reportProgramSelect").value || getActiveProgramName();
+
+      try {
+        const res = await fetch(`${SCRIPT_URL}?action=get_report&program=${encodeURIComponent(selectedProg)}&pin=${encodeURIComponent(pin)}`);
+        const data = await res.json();
+
+        if (data.status === "ok" && data.report) {
+          if (data.programs) populateProgramDropdowns(data.programs, selectedProg);
+          const r = data.report;
+
+          const attBranchRows = Object.entries(r.attendance.branches).length > 0
+            ? Object.entries(r.attendance.branches).map(([b, c]) => `<div class="branch-row"><span>${b}</span><b>${c}</b></div>`).join("")
+            : "<div style='color:#888; font-size:12px;'>No attendance recorded yet.</div>";
+
+          const chandaBranchRows = Object.entries(r.chanda.branches).length > 0
+            ? Object.entries(r.chanda.branches).map(([b, amt]) => `<div class="branch-row"><span>${b}</span><b>₹ ${amt}</b></div>`).join("")
+            : "<div style='color:#888; font-size:12px;'>No contribution recorded yet.</div>";
+
+          box.innerHTML = `
+            <div class="report-box">
+              <div class="report-heading">📋 Attendance Summary (${r.program})</div>
+              <div class="stat-grid">
+                <div class="stat-tile">
+                  <div class="stat-num">${r.attendance.total}</div>
+                  <div class="stat-lbl">Total Present</div>
+                </div>
+                <div class="stat-tile">
+                  <div class="stat-num" style="font-size:16px; padding-top:4px;">${r.attendance.pastors} P / ${r.attendance.members} M</div>
+                  <div class="stat-lbl">Pastors / Members</div>
+                </div>
+              </div>
+              <div class="branch-list">
+                <div style="font-weight:700; font-size:12px; color:#555; margin-bottom:4px;">Branch-wise Attendance:</div>
+                ${attBranchRows}
+              </div>
+            </div>
+
+            <div class="report-box" style="background:#f9fbe7; border-color:#c5e1a5;">
+              <div class="report-heading" style="color:#2e7d32;">💰 Chanda / Contribution Summary</div>
+              <div class="stat-grid">
+                <div class="stat-tile">
+                  <div class="stat-num" style="color:#2e7d32;">₹ ${r.chanda.totalAmount}</div>
+                  <div class="stat-lbl">Total Collection (${r.chanda.families} Families)</div>
+                </div>
+                <div class="stat-tile">
+                  <div class="stat-num" style="font-size:14px; color:#333; padding-top:4px;">💵 ₹${r.chanda.cashAmount}<br>📱 ₹${r.chanda.onlineAmount}</div>
+                  <div class="stat-lbl">Cash vs Online</div>
+                </div>
+              </div>
+              <div class="branch-list">
+                <div style="font-weight:700; font-size:12px; color:#555; margin-bottom:4px;">Branch-wise Collection:</div>
+                ${chandaBranchRows}
+              </div>
+            </div>
+          `;
+        } else {
+          box.innerHTML = "<div class='loader' style='color:#c62828;'>⚠️ Failed to load report.</div>";
+        }
+      } catch (e) {
+        box.innerHTML = "<div class='loader' style='color:#c62828;'>⚠️ Network Error!</div>";
+      }
     }
 
     // --- ADMIN FULL ID LOOKUP MODE ---
@@ -651,7 +850,7 @@
       warnBox.style.display = "block";
       warnBox.innerText = "⏳ Checking previous family contributions...";
 
-      const program = document.getElementById("programName").value.trim();
+      const program = getActiveProgramName();
       const pin = localStorage.getItem("church_admin_pin");
       const url = `${SCRIPT_URL}?action=check_chanda&program=${encodeURIComponent(program)}&memberId=${encodeURIComponent(member.memberId)}&careOf=${encodeURIComponent(member.careOf)}&branch=${encodeURIComponent(member.branch)}&pin=${encodeURIComponent(pin)}`;
 
@@ -681,7 +880,7 @@
         alert("Pehle kisi member ko search ya scan karein!");
         return;
       }
-      const program = document.getElementById("programName").value.trim();
+      const program = getActiveProgramName();
       const amount = document.getElementById("chandaAmount").value.trim();
       const mode = document.getElementById("paymentMode").value;
       const remarks = document.getElementById("chandaRemarks").value.trim();
@@ -715,6 +914,10 @@
           const r = data.receipt;
           r.mobile = selectedMemberForChanda.mobile || "";
           lastReceiptData = r;
+
+          if (!cachedPrograms.includes(r.program)) {
+            populateProgramDropdowns([...cachedPrograms, r.program], r.program);
+          }
 
           document.getElementById("paymentFields").style.display = "none";
           document.getElementById("selectedMemberBox").style.display = "none";
@@ -874,7 +1077,10 @@
     }
 
     window.onload = async function() {
+      populateProgramDropdowns(["Sunday Service"], "Sunday Service");
       updateAdminUI();
+      fetchProgramsFromServer();
+
       const params = new URLSearchParams(window.location.search);
       const urlId = params.get("id");
       if (urlId) {
