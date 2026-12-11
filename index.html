@@ -70,12 +70,13 @@
     .sub-title { font-size: 13px; font-weight: 600; color: #666; }
     .divider { border: 0; border-top: 1px solid #edf0f5; margin: 12px 0; }
 
-    /* Scanner */
+    /* Scanner & Attendance Status */
     #scannerSection { display: none; margin-top: 10px; }
     #reader { width: 100%; border-radius: 12px; overflow: hidden; border: 2px solid #1a237e; }
     .scan-status {
       margin-top: 12px; padding: 12px; border-radius: 12px;
-      font-weight: 700; font-size: 15px; background: #e8eaf6; color: #1a237e;
+      font-weight: 700; font-size: 14.5px; background: #e8eaf6; color: #1a237e;
+      text-align: center;
     }
     .status-success { background: #2e7d32 !important; color: #fff !important; }
     .status-warn { background: #f57f17 !important; color: #fff !important; }
@@ -87,7 +88,7 @@
     }
 
     /* Form Controls */
-    #chandaSection, #lookupSection, #reportSection { display: none; text-align: left; }
+    #attendanceSection, #chandaSection, #lookupSection, #reportSection { display: none; text-align: left; }
     .form-group { margin-bottom: 12px; text-align: left; }
     .form-group label { display: block; font-size: 13px; font-weight: 700; color: #333; margin-bottom: 4px; }
     .form-control {
@@ -101,7 +102,7 @@
       border-radius: 10px; font-weight: 700; cursor: pointer; white-space: nowrap;
     }
     .search-results {
-      max-height: 220px; overflow-y: auto; border: 1px solid #e0e0e0;
+      max-height: 250px; overflow-y: auto; border: 1px solid #e0e0e0;
       border-radius: 10px; margin-top: 6px; display: none; background: #fafafa;
     }
     .search-item {
@@ -110,8 +111,12 @@
     }
     .search-item:hover { background: #e8eaf6; }
     .btn-card-mini {
-      background: #00695c; color: #fff; border: none; padding: 5px 10px;
+      background: #00695c; color: #fff; border: none; padding: 6px 10px;
       border-radius: 8px; font-size: 11.5px; font-weight: 700; cursor: pointer; white-space: nowrap;
+    }
+    .btn-present-mini {
+      background: #2e7d32; color: #fff; border: none; padding: 7px 12px;
+      border-radius: 8px; font-size: 12px; font-weight: 800; cursor: pointer; white-space: nowrap;
     }
     .selected-member-box {
       background: #e8eaf6; padding: 12px; border-radius: 12px;
@@ -213,7 +218,7 @@
 
   <div class="card">
     <div class="top-bar">
-      <button class="btn-mode" id="scanToggleBtn" onclick="startScannerMode('attendance')">📷 Scan</button>
+      <button class="btn-mode" id="scanToggleBtn" onclick="openAttendanceOrScan()">📋 Attend</button>
       <button class="btn-mode btn-chanda" id="chandaModeBtn" onclick="openChandaMode()">💰 Chanda</button>
       <button class="btn-mode btn-lookup" id="lookupModeBtn" onclick="openLookupMode()">🪪 ID Card</button>
       <button class="btn-mode btn-report" id="reportModeBtn" onclick="openReportMode()">📊 Report</button>
@@ -230,14 +235,29 @@
     <div class="sub-title" id="pageSubTitle">Digital Membership Verification</div>
     <hr class="divider">
 
-    <!-- LIVE CAMERA SCANNER SECTION -->
-    <div id="scannerSection">
-      <div class="form-group" id="attProgramGroup">
-        <label>Select Program / Event (Attendance):</label>
+    <!-- ADMIN ATTENDANCE SECTION (MANUAL SEARCH + QR SCAN) -->
+    <div id="attendanceSection">
+      <div class="form-group">
+        <label>1. Select Program / Event (Attendance):</label>
         <select id="attProgramSelect" class="form-control" onchange="handleProgramDropdownChange('att')"></select>
         <input type="text" id="attProgramCustom" class="form-control" style="display:none; margin-top:6px;" placeholder="Type new program name..." oninput="syncCustomProgram(this.value)">
       </div>
 
+      <div class="form-group">
+        <label>2. Search Member (Name, ID, or Care of) OR Scan QR:</label>
+        <div class="search-row">
+          <input type="text" id="attSearchInput" class="form-control" placeholder="Type name, ID, or C/o..." onkeyup="handleAttSearchKey(event)">
+          <button class="btn-small" onclick="searchMembersForAttendance()">🔍</button>
+          <button class="btn-small" style="background:#2e7d32;" onclick="startScannerMode('attendance')">📷 QR</button>
+        </div>
+        <div id="attSearchResultsBox" class="search-results"></div>
+      </div>
+
+      <div id="manualAttStatusBox" class="scan-status" style="display:none;"></div>
+    </div>
+
+    <!-- LIVE CAMERA SCANNER SECTION -->
+    <div id="scannerSection">
       <div id="reader"></div>
       <div id="scanResultBox" class="scan-status">Point camera at Member QR Code</div>
       <button class="btn-mode" style="margin-top:10px; padding:8px 18px; background:#555;" onclick="stopScanner()">✖ Close Camera</button>
@@ -550,16 +570,19 @@
     function updateAdminUI() {
       const pin = localStorage.getItem("church_admin_pin");
       const btn = document.getElementById("adminBtn");
+      const scanBtn = document.getElementById("scanToggleBtn");
       const lookupBtn = document.getElementById("lookupModeBtn");
       const reportBtn = document.getElementById("reportModeBtn");
       if (pin) {
         btn.innerText = "🔓 Admin";
         btn.classList.add("active-admin");
+        scanBtn.innerText = "📋 Attend";
         lookupBtn.style.display = "block";
         reportBtn.style.display = "block";
       } else {
         btn.innerText = "🔒 Admin";
         btn.classList.remove("active-admin");
+        scanBtn.innerText = "📷 Scan";
         lookupBtn.style.display = "none";
         reportBtn.style.display = "none";
       }
@@ -597,6 +620,7 @@
     }
 
     function hideAllSections() {
+      document.getElementById("attendanceSection").style.display = "none";
       document.getElementById("scannerSection").style.display = "none";
       document.getElementById("chandaSection").style.display = "none";
       document.getElementById("lookupSection").style.display = "none";
@@ -631,16 +655,125 @@
       return decodedText.trim();
     }
 
+    // --- ATTENDANCE MODE (MANUAL SEARCH OR QR SCAN) ---
+    async function openAttendanceOrScan() {
+      const pin = localStorage.getItem("church_admin_pin");
+      if (pin) {
+        if (isScanning) await stopScanner();
+        hideAllSections();
+        document.getElementById("attendanceSection").style.display = "block";
+        document.getElementById("pageSubTitle").innerText = "Program Attendance (Search or QR)";
+      } else {
+        startScannerMode("attendance");
+      }
+    }
+
+    let attSearchTimer = null;
+    function handleAttSearchKey(e) {
+      clearTimeout(attSearchTimer);
+      if (e.key === "Enter") {
+        searchMembersForAttendance();
+      } else {
+        attSearchTimer = setTimeout(searchMembersForAttendance, 450);
+      }
+    }
+
+    async function searchMembersForAttendance() {
+      const q = document.getElementById("attSearchInput").value.trim();
+      const box = document.getElementById("attSearchResultsBox");
+      if (q.length < 2) {
+        box.style.display = "none";
+        return;
+      }
+      box.style.display = "block";
+      box.innerHTML = "<div style='padding:10px; color:#666;'>⏳ Searching...</div>";
+
+      const pin = localStorage.getItem("church_admin_pin");
+      try {
+        const res = await fetch(`${SCRIPT_URL}?action=search&query=${encodeURIComponent(q)}&pin=${encodeURIComponent(pin)}`);
+        const data = await res.json();
+
+        if (data.status === "ok" && data.results.length > 0) {
+          box.innerHTML = data.results.map(m => `
+            <div class="search-item" onclick="markManualAttendance('${m.memberId}', '${m.name.replace(/'/g, "\\'")}', '${m.branch.replace(/'/g, "\\'")}')">
+              <div>
+                <b>${m.name}</b> <span style="color:#1a237e;">(${m.memberId})</span><br>
+                <small>C/o: ${m.careOf} | Branch: ${m.branch}</small>
+              </div>
+              <button type="button" class="btn-present-mini">✓ Present</button>
+            </div>
+          `).join("");
+        } else {
+          box.innerHTML = "<div style='padding:10px; color:#c62828;'>No matching member found.</div>";
+        }
+      } catch (e) {
+        box.innerHTML = "<div style='padding:10px; color:#c62828;'>⚠️ Offline / Network Error.</div>";
+      }
+    }
+
+    async function markManualAttendance(memberId, memberName, memberBranch) {
+      const pin = localStorage.getItem("church_admin_pin");
+      if (!pin) return;
+
+      const attProg = getActiveProgramName();
+      const statusBox = document.getElementById("manualAttStatusBox");
+      statusBox.style.display = "block";
+      statusBox.className = "scan-status";
+      statusBox.innerText = `⏳ Marking Present: ${memberName}...`;
+
+      const fetchUrl = `${SCRIPT_URL}?action=scan&id=${encodeURIComponent(memberId)}&pin=${encodeURIComponent(pin)}&program=${encodeURIComponent(attProg)}`;
+
+      try {
+        const res = await fetch(fetchUrl);
+        const data = await res.json();
+
+        if (data.status === "success") {
+          playBeep("success");
+          if (!cachedPrograms.includes(data.program)) {
+            populateProgramDropdowns([...cachedPrograms, data.program], data.program);
+          }
+          statusBox.className = "scan-status status-success";
+          statusBox.innerHTML = `✓ PRESENT RECORDED (${data.program})<br>${data.member.name} (${data.member.branch})<br><small>${data.time}</small><br><button class="btn-view-inline" onclick='openCardFromScan(${JSON.stringify(data.member).replace(/'/g, "'")})'>🪪 View Full ID Card</button>`;
+          document.getElementById("attSearchInput").value = "";
+          document.getElementById("attSearchResultsBox").style.display = "none";
+        } else if (data.status === "already_marked") {
+          playBeep("warn");
+          statusBox.className = "scan-status status-warn";
+          statusBox.innerHTML = `ℹ️ ALREADY PRESENT (${data.program})<br>${data.member.name}<br><small>Marked at: ${data.time}</small><br><button class="btn-view-inline" onclick='openCardFromScan(${JSON.stringify(data.member).replace(/'/g, "'")})'>🪪 View Full ID Card</button>`;
+        } else {
+          playBeep("warn");
+          statusBox.className = "scan-status status-error";
+          statusBox.innerText = "❌ Error marking attendance!";
+        }
+      } catch (err) {
+        playBeep("success");
+        enqueueOfflineRequest({
+          type: "attendance",
+          memberId: memberId,
+          program: attProg,
+          url: fetchUrl,
+          savedAt: new Date().toLocaleTimeString()
+        });
+        statusBox.className = "scan-status status-offline";
+        statusBox.innerHTML = `📥 SAVED OFFLINE (${attProg})<br>${memberName} (${memberId})<br><small>Will auto-sync when internet returns</small>`;
+        document.getElementById("attSearchInput").value = "";
+        document.getElementById("attSearchResultsBox").style.display = "none";
+      }
+    }
+
     async function stopScanner() {
       if (html5QrCode && isScanning) {
         try { await html5QrCode.stop(); } catch (e) {}
       }
       isScanning = false;
       document.getElementById("scannerSection").style.display = "none";
+      const pin = localStorage.getItem("church_admin_pin");
       if (scanPurpose === "chanda") {
         document.getElementById("chandaSection").style.display = "block";
       } else if (scanPurpose === "lookup") {
         document.getElementById("lookupSection").style.display = "block";
+      } else if (scanPurpose === "attendance" && pin) {
+        document.getElementById("attendanceSection").style.display = "block";
       } else {
         document.getElementById("messageBox").style.display = "block";
       }
@@ -653,15 +786,15 @@
       hideAllSections();
       document.getElementById("scannerSection").style.display = "block";
 
-      const pin = localStorage.getItem("church_admin_pin");
-      document.getElementById("attProgramGroup").style.display = (purpose === "attendance" && pin) ? "block" : "none";
-
       if (purpose === "chanda") {
         document.getElementById("pageSubTitle").innerText = "Scan QR for Chanda Entry";
       } else if (purpose === "lookup") {
         document.getElementById("pageSubTitle").innerText = "Scan QR to View Full Member Details";
       } else {
-        document.getElementById("pageSubTitle").innerText = "Live QR Attendance & Verification";
+        const pin = localStorage.getItem("church_admin_pin");
+        document.getElementById("pageSubTitle").innerText = pin
+          ? `Scanning Attendance: ${getActiveProgramName()}`
+          : "Live QR Membership Verification";
       }
 
       const statusBox = document.getElementById("scanResultBox");
@@ -749,7 +882,6 @@
           }
         }
       } catch (err) {
-        // If Admin Attendance Scan fails due to offline/network error, save in Offline Queue!
         if (scanPurpose === "attendance" && pin) {
           playBeep("success");
           enqueueOfflineRequest({
@@ -1099,7 +1231,6 @@
           alert("Error saving contribution!");
         }
       } catch (e) {
-        // Save Contribution to Offline Queue and generate temporary offline receipt
         playBeep("success");
         enqueueOfflineRequest({
           type: "chanda",
