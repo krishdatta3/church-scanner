@@ -41,6 +41,28 @@
     .btn-chanda { background: #e65100; }
     .btn-lookup { background: #00695c; display: none; }
     .btn-report { background: #6a1b9a; display: none; }
+
+    /* Offline Sync Bar */
+    .sync-bar {
+      display: none;
+      background: #fff3e0;
+      border: 1.5px solid #ffb74d;
+      color: #e65100;
+      padding: 8px 12px;
+      border-radius: 12px;
+      margin-bottom: 10px;
+      font-size: 12.5px;
+      font-weight: 700;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+    .btn-sync-now {
+      background: #e65100; color: #fff; border: none;
+      padding: 5px 12px; border-radius: 14px;
+      font-size: 11.5px; font-weight: 800; cursor: pointer; white-space: nowrap;
+    }
+
     .org-title {
       font-size: 15.5px; font-weight: 800; color: #1a237e;
       margin: 4px 0; text-transform: uppercase; line-height: 1.35;
@@ -58,6 +80,7 @@
     .status-success { background: #2e7d32 !important; color: #fff !important; }
     .status-warn { background: #f57f17 !important; color: #fff !important; }
     .status-error { background: #c62828 !important; color: #fff !important; }
+    .status-offline { background: #ef6c00 !important; color: #fff !important; }
     .btn-view-inline {
       margin-top: 8px; background: #ffffff; color: #1a237e; border: none;
       padding: 6px 14px; border-radius: 16px; font-size: 12.5px; font-weight: 800; cursor: pointer;
@@ -197,6 +220,12 @@
       <button class="btn-mode" id="adminBtn" onclick="toggleAdmin()">🔒 Admin</button>
     </div>
 
+    <!-- OFFLINE PENDING SYNC BANNER -->
+    <div class="sync-bar" id="offlineSyncBar">
+      <span id="offlineCountText">📥 Offline Pending: 0</span>
+      <button type="button" class="btn-sync-now" id="syncNowBtn" onclick="syncOfflineQueue()">🔄 Sync Now</button>
+    </div>
+
     <div class="org-title">All India Eternal Living Light Church Foundation</div>
     <div class="sub-title" id="pageSubTitle">Digital Membership Verification</div>
     <hr class="divider">
@@ -297,7 +326,7 @@
         <div style="font-size:11px; font-weight:800; color:#1a237e; text-transform:uppercase; margin-bottom:4px;">
           ALL INDIA ETERNAL LIVING LIGHT CHURCH FOUNDATION
         </div>
-        <div style="font-weight:800; color:#33691e; font-size:15px;">✓ CONTRIBUTION RECEIPT</div>
+        <div style="font-weight:800; color:#33691e; font-size:15px;" id="recHeaderTitle">✓ CONTRIBUTION RECEIPT</div>
         <div style="font-size:12px; color:#555;" id="recNoTime"></div>
         <div class="receipt-amount" id="recAmount"></div>
         <table class="receipt-table">
@@ -346,6 +375,7 @@
 
   <script>
     const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbydwL0z_vqimEBH0-rU0UHkHDgB5oAQKGIX4nPJO4tBG86NcR_0XhIwMz6QUoTNqGR0/exec";
+    const OFFLINE_QUEUE_KEY = "church_offline_queue_v1";
 
     let html5QrCode = null;
     let isScanning = false;
@@ -356,6 +386,92 @@
     let selectedMemberForChanda = null;
     let lastReceiptData = null;
     let cachedPrograms = ["Sunday Service"];
+    let isSyncingQueue = false;
+
+    // --- OFFLINE QUEUE & AUTO-SYNC SYSTEM ---
+    function getOfflineQueue() {
+      try {
+        return JSON.parse(localStorage.getItem(OFFLINE_QUEUE_KEY) || "[]");
+      } catch (e) {
+        return [];
+      }
+    }
+
+    function saveOfflineQueue(queue) {
+      localStorage.setItem(OFFLINE_QUEUE_KEY, JSON.stringify(queue));
+      updateOfflineBanner();
+    }
+
+    function enqueueOfflineRequest(item) {
+      const queue = getOfflineQueue();
+      queue.push(item);
+      saveOfflineQueue(queue);
+    }
+
+    function updateOfflineBanner() {
+      const queue = getOfflineQueue();
+      const bar = document.getElementById("offlineSyncBar");
+      const txt = document.getElementById("offlineCountText");
+      if (queue.length > 0) {
+        bar.style.display = "flex";
+        txt.innerText = `📥 Offline Pending: ${queue.length} entr${queue.length === 1 ? "y" : "ies"}`;
+      } else {
+        bar.style.display = "none";
+      }
+    }
+
+    async function syncOfflineQueue() {
+      if (isSyncingQueue) return;
+      const queue = getOfflineQueue();
+      if (queue.length === 0) return;
+
+      if (!navigator.onLine) {
+        alert("Abhi phone mein Internet nahi hai. Network aate hi Sync dabayein.");
+        return;
+      }
+
+      isSyncingQueue = true;
+      const syncBtn = document.getElementById("syncNowBtn");
+      if (syncBtn) {
+        syncBtn.disabled = true;
+        syncBtn.innerText = "⏳ Syncing...";
+      }
+
+      const remaining = [];
+      let syncedCount = 0;
+
+      for (let i = 0; i < queue.length; i++) {
+        const item = queue[i];
+        try {
+          const res = await fetch(item.url);
+          const data = await res.json();
+          if (data.status === "success" || data.status === "already_marked" || data.status === "saved") {
+            syncedCount++;
+          } else {
+            remaining.push(item);
+          }
+        } catch (err) {
+          remaining.push(item);
+        }
+      }
+
+      saveOfflineQueue(remaining);
+      isSyncingQueue = false;
+
+      if (syncBtn) {
+        syncBtn.disabled = false;
+        syncBtn.innerText = "🔄 Sync Now";
+      }
+
+      if (syncedCount > 0) {
+        playBeep("success");
+        fetchProgramsFromServer();
+      }
+    }
+
+    window.addEventListener("online", () => {
+      syncOfflineQueue();
+    });
 
     // --- PROGRAM DROPDOWN & SYNC LOGIC ---
     function populateProgramDropdowns(programsList, selectedVal) {
@@ -633,8 +749,22 @@
           }
         }
       } catch (err) {
-        statusBox.className = "scan-status status-error";
-        statusBox.innerText = "⚠️ Network Error!";
+        // If Admin Attendance Scan fails due to offline/network error, save in Offline Queue!
+        if (scanPurpose === "attendance" && pin) {
+          playBeep("success");
+          enqueueOfflineRequest({
+            type: "attendance",
+            memberId: memberId,
+            program: attProg,
+            url: fetchUrl,
+            savedAt: new Date().toLocaleTimeString()
+          });
+          statusBox.className = "scan-status status-offline";
+          statusBox.innerHTML = `📥 SAVED OFFLINE (${attProg})<br>ID: ${memberId}<br><small>Will auto-sync when internet returns</small>`;
+        } else {
+          statusBox.className = "scan-status status-error";
+          statusBox.innerText = "⚠️ Network Error! Internet check karein.";
+        }
       }
 
       setTimeout(() => { isProcessingScan = false; }, 1000);
@@ -753,21 +883,25 @@
       box.innerHTML = "<div style='padding:10px; color:#666;'>⏳ Searching...</div>";
 
       const pin = localStorage.getItem("church_admin_pin");
-      const res = await fetch(`${SCRIPT_URL}?action=search&query=${encodeURIComponent(q)}&pin=${encodeURIComponent(pin)}`);
-      const data = await res.json();
+      try {
+        const res = await fetch(`${SCRIPT_URL}?action=search&query=${encodeURIComponent(q)}&pin=${encodeURIComponent(pin)}`);
+        const data = await res.json();
 
-      if (data.status === "ok" && data.results.length > 0) {
-        box.innerHTML = data.results.map(m => `
-          <div class="search-item" onclick="fetchAndRenderFullCard('${m.memberId}')">
-            <div>
-              <b>${m.name}</b> <span style="color:#1a237e;">(${m.memberId})</span><br>
-              <small>C/o: ${m.careOf} | Branch: ${m.branch}</small>
+        if (data.status === "ok" && data.results.length > 0) {
+          box.innerHTML = data.results.map(m => `
+            <div class="search-item" onclick="fetchAndRenderFullCard('${m.memberId}')">
+              <div>
+                <b>${m.name}</b> <span style="color:#1a237e;">(${m.memberId})</span><br>
+                <small>C/o: ${m.careOf} | Branch: ${m.branch}</small>
+              </div>
+              <button type="button" class="btn-card-mini">🪪 View</button>
             </div>
-            <button type="button" class="btn-card-mini">🪪 View</button>
-          </div>
-        `).join("");
-      } else {
-        box.innerHTML = "<div style='padding:10px; color:#c62828;'>No matching member found.</div>";
+          `).join("");
+        } else {
+          box.innerHTML = "<div style='padding:10px; color:#c62828;'>No matching member found.</div>";
+        }
+      } catch (e) {
+        box.innerHTML = "<div style='padding:10px; color:#c62828;'>⚠️ Offline / Network Error.</div>";
       }
     }
 
@@ -777,12 +911,16 @@
       document.getElementById("messageBox").innerText = "⏳ Loading Full Member Card...";
 
       const pin = localStorage.getItem("church_admin_pin") || "";
-      const res = await fetch(`${SCRIPT_URL}?action=get&id=${encodeURIComponent(memberId)}&pin=${encodeURIComponent(pin)}`);
-      const data = await res.json();
-      if (data.status === "found") {
-        renderMemberCard(data.member);
-      } else {
-        document.getElementById("messageBox").innerText = "❌ Record Not Found";
+      try {
+        const res = await fetch(`${SCRIPT_URL}?action=get&id=${encodeURIComponent(memberId)}&pin=${encodeURIComponent(pin)}`);
+        const data = await res.json();
+        if (data.status === "found") {
+          renderMemberCard(data.member);
+        } else {
+          document.getElementById("messageBox").innerText = "❌ Record Not Found";
+        }
+      } catch (e) {
+        document.getElementById("messageBox").innerText = "⚠️ Network Error!";
       }
     }
 
@@ -816,21 +954,25 @@
       box.innerHTML = "<div style='padding:10px; color:#666;'>⏳ Searching...</div>";
 
       const pin = localStorage.getItem("church_admin_pin");
-      const res = await fetch(`${SCRIPT_URL}?action=search&query=${encodeURIComponent(q)}&pin=${encodeURIComponent(pin)}`);
-      const data = await res.json();
+      try {
+        const res = await fetch(`${SCRIPT_URL}?action=search&query=${encodeURIComponent(q)}&pin=${encodeURIComponent(pin)}`);
+        const data = await res.json();
 
-      if (data.status === "ok" && data.results.length > 0) {
-        box.innerHTML = data.results.map(m => `
-          <div class="search-item">
-            <div style="flex:1;" onclick='selectMemberForContribution(${JSON.stringify(m).replace(/'/g, "'")})'>
-              <b>${m.name}</b> <span style="color:#1a237e;">(${m.memberId})</span><br>
-              <small>C/o: ${m.careOf} | Branch: ${m.branch}</small>
+        if (data.status === "ok" && data.results.length > 0) {
+          box.innerHTML = data.results.map(m => `
+            <div class="search-item">
+              <div style="flex:1;" onclick='selectMemberForContribution(${JSON.stringify(m).replace(/'/g, "'")})'>
+                <b>${m.name}</b> <span style="color:#1a237e;">(${m.memberId})</span><br>
+                <small>C/o: ${m.careOf} | Branch: ${m.branch}</small>
+              </div>
+              <button type="button" class="btn-card-mini" onclick="fetchAndRenderFullCard('${m.memberId}')">🪪 Card</button>
             </div>
-            <button type="button" class="btn-card-mini" onclick="fetchAndRenderFullCard('${m.memberId}')">🪪 Card</button>
-          </div>
-        `).join("");
-      } else {
-        box.innerHTML = "<div style='padding:10px; color:#c62828;'>No matching member found.</div>";
+          `).join("");
+        } else {
+          box.innerHTML = "<div style='padding:10px; color:#c62828;'>No matching member found.</div>";
+        }
+      } catch (e) {
+        box.innerHTML = "<div style='padding:10px; color:#c62828;'>⚠️ Offline / Network Error.</div>";
       }
     }
 
@@ -873,6 +1015,40 @@
       if (digits.length === 10) return "91" + digits;
       if (digits.length === 12 && digits.startsWith("91")) return digits;
       return "";
+    }
+
+    function displayGeneratedReceipt(r, isOfflineSaved) {
+      document.getElementById("paymentFields").style.display = "none";
+      document.getElementById("selectedMemberBox").style.display = "none";
+      document.getElementById("dupWarningBox").style.display = "none";
+
+      const titleEl = document.getElementById("recHeaderTitle");
+      if (isOfflineSaved) {
+        titleEl.innerText = "📥 RECEIPT (SAVED OFFLINE)";
+        titleEl.style.color = "#e65100";
+      } else {
+        titleEl.innerText = "✓ CONTRIBUTION RECEIPT";
+        titleEl.style.color = "#33691e";
+      }
+
+      document.getElementById("recNoTime").innerText = `${r.receiptNo} | ${r.timestamp}`;
+      document.getElementById("recAmount").innerText = `₹ ${r.amount}`;
+      document.getElementById("recProgram").innerText = r.program;
+      document.getElementById("recMember").innerText = `${r.name} (${r.memberId})`;
+      document.getElementById("recCareOf").innerText = r.careOf;
+      document.getElementById("recBranch").innerText = r.branch;
+      document.getElementById("recMode").innerText = r.mode;
+
+      const cleanPhone = getCleanIndianPhone(r.mobile);
+      const directBtn = document.getElementById("directWaBtn");
+      if (cleanPhone) {
+        directBtn.style.display = "block";
+        directBtn.innerText = `📲 Direct WhatsApp (${r.mobile})`;
+      } else {
+        directBtn.style.display = "none";
+      }
+
+      document.getElementById("receiptBox").style.display = "block";
     }
 
     async function submitContribution() {
@@ -918,34 +1094,35 @@
           if (!cachedPrograms.includes(r.program)) {
             populateProgramDropdowns([...cachedPrograms, r.program], r.program);
           }
-
-          document.getElementById("paymentFields").style.display = "none";
-          document.getElementById("selectedMemberBox").style.display = "none";
-          document.getElementById("dupWarningBox").style.display = "none";
-
-          document.getElementById("recNoTime").innerText = `${r.receiptNo} | ${r.timestamp}`;
-          document.getElementById("recAmount").innerText = `₹ ${r.amount}`;
-          document.getElementById("recProgram").innerText = r.program;
-          document.getElementById("recMember").innerText = `${r.name} (${r.memberId})`;
-          document.getElementById("recCareOf").innerText = r.careOf;
-          document.getElementById("recBranch").innerText = r.branch;
-          document.getElementById("recMode").innerText = r.mode;
-
-          const cleanPhone = getCleanIndianPhone(r.mobile);
-          const directBtn = document.getElementById("directWaBtn");
-          if (cleanPhone) {
-            directBtn.style.display = "block";
-            directBtn.innerText = `📲 Direct WhatsApp (${r.mobile})`;
-          } else {
-            directBtn.style.display = "none";
-          }
-
-          document.getElementById("receiptBox").style.display = "block";
+          displayGeneratedReceipt(r, false);
         } else {
           alert("Error saving contribution!");
         }
       } catch (e) {
-        alert("Network error! Please try again.");
+        // Save Contribution to Offline Queue and generate temporary offline receipt
+        playBeep("success");
+        enqueueOfflineRequest({
+          type: "chanda",
+          name: selectedMemberForChanda.name,
+          amount: amount,
+          url: url,
+          savedAt: new Date().toLocaleTimeString()
+        });
+
+        const offlineReceipt = {
+          receiptNo: "OFFLINE-" + Math.floor(100 + Math.random() * 900),
+          timestamp: new Date().toLocaleString(),
+          program: program,
+          memberId: selectedMemberForChanda.memberId,
+          name: selectedMemberForChanda.name,
+          careOf: selectedMemberForChanda.careOf,
+          branch: selectedMemberForChanda.branch,
+          amount: amount,
+          mode: mode,
+          mobile: selectedMemberForChanda.mobile || ""
+        };
+        lastReceiptData = offlineReceipt;
+        displayGeneratedReceipt(offlineReceipt, true);
       }
 
       btn.disabled = false;
@@ -1079,6 +1256,8 @@
     window.onload = async function() {
       populateProgramDropdowns(["Sunday Service"], "Sunday Service");
       updateAdminUI();
+      updateOfflineBanner();
+      syncOfflineQueue();
       fetchProgramsFromServer();
 
       const params = new URLSearchParams(window.location.search);
@@ -1086,12 +1265,16 @@
       if (urlId) {
         document.getElementById("messageBox").innerText = "⏳ Fetching Member Details...";
         const pin = localStorage.getItem("church_admin_pin") || "";
-        const res = await fetch(`${SCRIPT_URL}?action=get&id=${encodeURIComponent(urlId)}&pin=${encodeURIComponent(pin)}`);
-        const data = await res.json();
-        if (data.status === "found") {
-          renderMemberCard(data.member);
-        } else {
-          document.getElementById("messageBox").innerText = "❌ Record Not Found / Inactive";
+        try {
+          const res = await fetch(`${SCRIPT_URL}?action=get&id=${encodeURIComponent(urlId)}&pin=${encodeURIComponent(pin)}`);
+          const data = await res.json();
+          if (data.status === "found") {
+            renderMemberCard(data.member);
+          } else {
+            document.getElementById("messageBox").innerText = "❌ Record Not Found / Inactive";
+          }
+        } catch (e) {
+          document.getElementById("messageBox").innerText = "⚠️ Network Error! Internet check karein.";
         }
       }
     };
