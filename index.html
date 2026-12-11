@@ -94,6 +94,10 @@
     .receipt-actions {
       display: flex; flex-direction: column; gap: 8px; margin-top: 14px;
     }
+    .btn-share-wa-direct {
+      background: #128C7E; color: #fff; border: none; padding: 11px 16px;
+      border-radius: 22px; font-size: 14px; font-weight: 800; cursor: pointer; width: 100%;
+    }
     .btn-share-wa {
       background: #25D366; color: #fff; border: none; padding: 11px 16px;
       border-radius: 22px; font-size: 14px; font-weight: 800; cursor: pointer; width: 100%;
@@ -228,7 +232,8 @@
         </table>
 
         <div id="receiptButtons" class="receipt-actions">
-          <button type="button" class="btn-share-wa" onclick="shareReceiptWhatsApp()">📲 Share on WhatsApp</button>
+          <button type="button" class="btn-share-wa-direct" id="directWaBtn" style="display:none;" onclick="shareReceiptWhatsApp(true)">📲 Direct Send to Member's WhatsApp</button>
+          <button type="button" class="btn-share-wa" onclick="shareReceiptWhatsApp(false)">📤 Share on WhatsApp (Select Contact)</button>
           <button type="button" class="btn-share-img" id="shareImgBtn" onclick="shareReceiptImage()">🖼️ Share Receipt Photo</button>
           <button type="button" class="btn-next-entry" onclick="resetChandaForm()">+ Next Family Entry</button>
         </div>
@@ -263,12 +268,11 @@
   </div>
 
   <script>
-    // 👇 यहाँ अपना Google Apps Script Web App URL पेस्ट करें
     const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbydwL0z_vqimEBH0-rU0UHkHDgB5oAQKGIX4nPJO4tBG86NcR_0XhIwMz6QUoTNqGR0/exec";
 
     let html5QrCode = null;
     let isScanning = false;
-    let scanPurpose = "attendance"; // 'attendance' or 'chanda'
+    let scanPurpose = "attendance";
     let isProcessingScan = false;
     let lastScannedId = "";
     let lastScanTime = 0;
@@ -317,7 +321,7 @@
         }
       } else {
         if (ensureAdmin()) {
-          alert("Admin Mode Active!");
+          alert("Admin Mode Active! Ab aap poori details dekh sakte hain.");
         }
       }
     }
@@ -376,7 +380,6 @@
       document.getElementById("scannerSection").style.display = "block";
 
       const pin = localStorage.getItem("church_admin_pin");
-      // Show Program Name box only when scanning for Attendance as Admin
       document.getElementById("attProgramGroup").style.display = (purpose === "attendance" && pin) ? "block" : "none";
 
       document.getElementById("pageSubTitle").innerText = purpose === "chanda"
@@ -436,7 +439,6 @@
             statusBox.innerText = "❌ Member Not Found: " + memberId;
           }
         } else {
-          // Normal Attendance / Verification
           if (data.status === "success") {
             playBeep("success");
             statusBox.className = "scan-status status-success";
@@ -516,7 +518,7 @@
       const selBox = document.getElementById("selectedMemberBox");
       selBox.style.display = "block";
       document.getElementById("selName").innerText = `${member.name} (${member.memberId})`;
-      document.getElementById("selDetails").innerText = `Family (C/o): ${member.careOf} | Branch: ${member.branch}`;
+      document.getElementById("selDetails").innerText = `Family (C/o): ${member.careOf} | Branch: ${member.branch} | Mob: ${member.mobile || "N/A"}`;
 
       document.getElementById("paymentFields").style.display = "block";
 
@@ -539,6 +541,14 @@
       } catch (e) {
         warnBox.style.display = "none";
       }
+    }
+
+    function getCleanIndianPhone(rawMobile) {
+      if (!rawMobile) return "";
+      const digits = String(rawMobile).replace(/\D/g, "");
+      if (digits.length === 10) return "91" + digits;
+      if (digits.length === 12 && digits.startsWith("91")) return digits;
+      return "";
     }
 
     async function submitContribution() {
@@ -578,6 +588,7 @@
         if (data.status === "saved") {
           playBeep("success");
           const r = data.receipt;
+          r.mobile = selectedMemberForChanda.mobile || "";
           lastReceiptData = r;
 
           document.getElementById("paymentFields").style.display = "none";
@@ -592,6 +603,16 @@
           document.getElementById("recBranch").innerText = r.branch;
           document.getElementById("recMode").innerText = r.mode;
 
+          // Show Direct WhatsApp button if valid 10-digit mobile exists
+          const cleanPhone = getCleanIndianPhone(r.mobile);
+          const directBtn = document.getElementById("directWaBtn");
+          if (cleanPhone) {
+            directBtn.style.display = "block";
+            directBtn.innerText = `📲 Direct WhatsApp (${r.mobile})`;
+          } else {
+            directBtn.style.display = "none";
+          }
+
           document.getElementById("receiptBox").style.display = "block";
         } else {
           alert("Error saving contribution!");
@@ -604,8 +625,8 @@
       btn.innerText = "✅ Save Contribution & Generate Receipt";
     }
 
-    // --- SHARE RECEIPT ON WHATSAPP (TEXT) ---
-    function shareReceiptWhatsApp() {
+    // --- SHARE RECEIPT ON WHATSAPP (DIRECT OR SELECT CONTACT) ---
+    function shareReceiptWhatsApp(isDirectToMember) {
       const noTime = document.getElementById("recNoTime").innerText;
       const amount = document.getElementById("recAmount").innerText;
       const program = document.getElementById("recProgram").innerText;
@@ -627,7 +648,10 @@
         + `----------------------------------\n`
         + `Thank you for your contribution! God bless you. 🙏`;
 
-      const waUrl = `https://wa.me/?text=${encodeURIComponent(msg)}`;
+      const phone = (isDirectToMember && lastReceiptData) ? getCleanIndianPhone(lastReceiptData.mobile) : "";
+      const waUrl = phone
+        ? `https://wa.me/${phone}?text=${encodeURIComponent(msg)}`
+        : `https://wa.me/?text=${encodeURIComponent(msg)}`;
       window.open(waUrl, "_blank");
     }
 
@@ -732,7 +756,8 @@
       const urlId = params.get("id");
       if (urlId) {
         document.getElementById("messageBox").innerText = "⏳ Fetching Member Details...";
-        const res = await fetch(`${SCRIPT_URL}?action=get&id=${encodeURIComponent(urlId)}`);
+        const pin = localStorage.getItem("church_admin_pin") || "";
+        const res = await fetch(`${SCRIPT_URL}?action=get&id=${encodeURIComponent(urlId)}&pin=${encodeURIComponent(pin)}`);
         const data = await res.json();
         if (data.status === "found") {
           renderMemberCard(data.member);
