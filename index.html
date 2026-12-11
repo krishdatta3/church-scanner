@@ -47,9 +47,9 @@
     .status-warn { background: #f57f17 !important; color: #fff !important; }
     .status-error { background: #c62828 !important; color: #fff !important; }
 
-    /* Chanda / Contribution Section */
+    /* Form Controls */
     #chandaSection { display: none; text-align: left; }
-    .form-group { margin-bottom: 12px; }
+    .form-group { margin-bottom: 12px; text-align: left; }
     .form-group label { display: block; font-size: 13px; font-weight: 700; color: #333; margin-bottom: 4px; }
     .form-control {
       width: 100%; padding: 10px 12px; border: 1.5px solid #cfd8dc;
@@ -152,6 +152,11 @@
 
     <!-- LIVE CAMERA SCANNER SECTION -->
     <div id="scannerSection">
+      <div class="form-group" id="attProgramGroup">
+        <label>Program / Event Name (Attendance):</label>
+        <input type="text" id="attProgramName" class="form-control" value="Sunday Service" placeholder="e.g. Christmas Program / Sunday Service" oninput="syncProgramNames(this.value)">
+      </div>
+
       <div id="reader"></div>
       <div id="scanResultBox" class="scan-status">Point camera at Member QR Code</div>
       <button class="btn-mode" style="margin-top:10px; background:#555;" onclick="stopScanner()">✖ Close Camera</button>
@@ -161,7 +166,7 @@
     <div id="chandaSection">
       <div class="form-group">
         <label>1. Program / Event Name:</label>
-        <input type="text" id="programName" class="form-control" value="New Year Program" placeholder="e.g. New Year / Christmas">
+        <input type="text" id="programName" class="form-control" value="Sunday Service" placeholder="e.g. New Year / Christmas" oninput="syncProgramNames(this.value)">
       </div>
 
       <div class="form-group">
@@ -270,6 +275,11 @@
     let selectedMemberForChanda = null;
     let lastReceiptData = null;
 
+    function syncProgramNames(val) {
+      document.getElementById("attProgramName").value = val;
+      document.getElementById("programName").value = val;
+    }
+
     function updateAdminUI() {
       const pin = localStorage.getItem("church_admin_pin");
       const btn = document.getElementById("adminBtn");
@@ -364,6 +374,11 @@
 
       hideAllSections();
       document.getElementById("scannerSection").style.display = "block";
+
+      const pin = localStorage.getItem("church_admin_pin");
+      // Show Program Name box only when scanning for Attendance as Admin
+      document.getElementById("attProgramGroup").style.display = (purpose === "attendance" && pin) ? "block" : "none";
+
       document.getElementById("pageSubTitle").innerText = purpose === "chanda"
         ? "Scan QR for Chanda Entry"
         : "Live QR Attendance & Verification";
@@ -402,7 +417,9 @@
 
       const pin = localStorage.getItem("church_admin_pin");
       const action = (scanPurpose === "attendance" && pin) ? "scan" : "get";
-      const fetchUrl = `${SCRIPT_URL}?action=${action}&id=${encodeURIComponent(memberId)}&pin=${encodeURIComponent(pin || "")}`;
+      const attProg = document.getElementById("attProgramName").value.trim() || "General Program";
+
+      const fetchUrl = `${SCRIPT_URL}?action=${action}&id=${encodeURIComponent(memberId)}&pin=${encodeURIComponent(pin || "")}&program=${encodeURIComponent(attProg)}`;
 
       try {
         const res = await fetch(fetchUrl);
@@ -423,11 +440,11 @@
           if (data.status === "success") {
             playBeep("success");
             statusBox.className = "scan-status status-success";
-            statusBox.innerHTML = `✓ ENTRY RECORDED<br>${data.member.name} (${data.member.branch})<br><small>${data.time}</small>`;
+            statusBox.innerHTML = `✓ ENTRY RECORDED (${data.program})<br>${data.member.name} (${data.member.branch})<br><small>${data.time}</small>`;
           } else if (data.status === "already_marked") {
             playBeep("warn");
             statusBox.className = "scan-status status-warn";
-            statusBox.innerHTML = `ℹ️ ALREADY RECORDED<br>${data.member.name}<br><small>Marked at: ${data.time}</small>`;
+            statusBox.innerHTML = `ℹ️ ALREADY RECORDED (${data.program})<br>${data.member.name}<br><small>Marked at: ${data.time}</small>`;
           } else if (data.status === "found") {
             playBeep("success");
             await stopScanner();
@@ -503,7 +520,6 @@
 
       document.getElementById("paymentFields").style.display = "block";
 
-      // Check if this family already contributed for this program
       const warnBox = document.getElementById("dupWarningBox");
       warnBox.style.display = "block";
       warnBox.innerText = "⏳ Checking previous family contributions...";
@@ -623,7 +639,7 @@
 
       imgBtn.disabled = true;
       imgBtn.innerText = "⏳ Creating Photo...";
-      btnsEl.style.display = "none"; // Photo mein buttons hide karein
+      btnsEl.style.display = "none";
 
       try {
         const canvas = await html2canvas(receiptEl, {
@@ -648,7 +664,6 @@
               files: [file]
             });
           } else {
-            // Fallback: Download image if direct file share is not supported
             const link = document.createElement("a");
             link.href = URL.createObjectURL(blob);
             link.download = fileName;
