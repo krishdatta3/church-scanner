@@ -6,6 +6,7 @@
   <title>Church Membership, Attendance & Contribution</title>
   <script src="https://unpkg.com/html5-qrcode" type="text/javascript"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
   <style>
     * { box-sizing: border-box; }
     body {
@@ -132,10 +133,10 @@
       padding: 13px; border-radius: 12px; font-size: 16px; font-weight: 800; cursor: pointer;
     }
 
-    /* Report Cards */
+    /* Report Cards & Circular Diagram */
     .report-box {
       background: #f8f9fa; border: 1.5px solid #e0e0e0; border-radius: 14px;
-      padding: 14px; margin-bottom: 12px;
+      padding: 14px; margin-bottom: 14px;
     }
     .report-heading {
       font-size: 14px; font-weight: 800; color: #1a237e; margin-bottom: 8px;
@@ -155,6 +156,42 @@
       display: flex; justify-content: space-between; padding: 4px 0;
       border-bottom: 1px dashed #e0e0e0;
     }
+    .chart-wrapper {
+      position: relative; width: 210px; height: 210px; margin: 10px auto;
+    }
+    .chart-hint {
+      font-size: 11.5px; color: #555; text-align: center; margin-bottom: 8px; font-weight: 600;
+    }
+    .drill-tabs {
+      display: flex; gap: 6px; margin-top: 10px;
+    }
+    .btn-drill {
+      flex: 1; padding: 9px 6px; border-radius: 10px; border: none;
+      font-size: 12.5px; font-weight: 800; cursor: pointer;
+    }
+    .btn-drill-paid { background: #e8f5e9; color: #2e7d32; border: 1.5px solid #a5d6a7; }
+    .btn-drill-paid.active { background: #2e7d32; color: #fff; }
+    .btn-drill-unpaid { background: #ffebee; color: #c62828; border: 1.5px solid #ef9a9a; }
+    .btn-drill-unpaid.active { background: #c62828; color: #fff; }
+
+    .btn-drill-present { background: #e8eaf6; color: #1a237e; border: 1.5px solid #9fa8da; }
+    .btn-drill-present.active { background: #1a237e; color: #fff; }
+    .btn-drill-absent { background: #fff3e0; color: #e65100; border: 1.5px solid #ffcc80; }
+    .btn-drill-absent.active { background: #e65100; color: #fff; }
+
+    .drill-panel {
+      display: none; margin-top: 10px; background: #fff;
+      border: 1px solid #e0e0e0; border-radius: 12px; padding: 10px;
+    }
+    .drill-list-scroll {
+      max-height: 280px; overflow-y: auto; margin-top: 8px;
+    }
+    .drill-item {
+      padding: 8px 6px; border-bottom: 1px solid #f0f0f0;
+      display: flex; justify-content: space-between; align-items: center; gap: 6px;
+      font-size: 12.5px;
+    }
+    .drill-item:last-child { border-bottom: none; }
 
     /* Digital Receipt Card */
     .receipt-box {
@@ -407,6 +444,11 @@
     let lastReceiptData = null;
     let cachedPrograms = ["Sunday Service"];
     let isSyncingQueue = false;
+    let currentReportData = null;
+    let contributionChartInstance = null;
+    let attendanceChartInstance = null;
+    let currentContribDrillType = "paid";
+    let currentAttDrillType = "present";
 
     // --- OFFLINE QUEUE & AUTO-SYNC SYSTEM ---
     function getOfflineQueue() {
@@ -907,7 +949,7 @@
       renderMemberCard(memberObj);
     }
 
-    // --- LIVE ADMIN REPORT MODE ---
+    // --- LIVE ADMIN REPORT & INTERACTIVE CIRCULAR CHARTS ---
     async function openReportMode() {
       if (!ensureAdmin()) return;
       if (isScanning) await stopScanner();
@@ -931,6 +973,13 @@
         if (data.status === "ok" && data.report) {
           if (data.programs) populateProgramDropdowns(data.programs, selectedProg);
           const r = data.report;
+          currentReportData = r;
+
+          const paidCount = (r.chanda.paidList || []).length;
+          const unpaidCount = (r.chanda.unpaidList || []).length;
+
+          const presentCount = (r.attendance.presentList || []).length;
+          const absentCount = (r.attendance.absentList || []).length;
 
           const attBranchRows = Object.entries(r.attendance.branches).length > 0
             ? Object.entries(r.attendance.branches).map(([b, c]) => `<div class="branch-row"><span>${b}</span><b>${c}</b></div>`).join("")
@@ -941,8 +990,9 @@
             : "<div style='color:#888; font-size:12px;'>No contribution recorded yet.</div>";
 
           box.innerHTML = `
+            <!-- ATTENDANCE SUMMARY & CIRCULAR CHART -->
             <div class="report-box">
-              <div class="report-heading">📋 Attendance Summary (${r.program})</div>
+              <div class="report-heading">📋 Attendance Status & Chart (${r.program})</div>
               <div class="stat-grid">
                 <div class="stat-tile">
                   <div class="stat-num">${r.attendance.total}</div>
@@ -953,36 +1003,375 @@
                   <div class="stat-lbl">Pastors / Members</div>
                 </div>
               </div>
-              <div class="branch-list">
+
+              <div class="chart-wrapper">
+                <canvas id="attendancePieChart"></canvas>
+              </div>
+              <div class="chart-hint">👆 Chart ke Blue (Present) ya Orange (Absent) hisse par tap karein</div>
+
+              <div class="drill-tabs">
+                <button type="button" class="btn-drill btn-drill-present" id="btnAttPresent" onclick="showAttDrilldownList('present')">✅ Present (${presentCount})</button>
+                <button type="button" class="btn-drill btn-drill-absent" id="btnAttAbsent" onclick="showAttDrilldownList('absent')">❌ Absent (${absentCount})</button>
+              </div>
+
+              <div class="drill-panel" id="attDrilldownPanel">
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+                  <b id="attDrillPanelTitle" style="font-size:13.5px; color:#1a237e;"></b>
+                  <button type="button" style="background:#eee; border:none; border-radius:8px; padding:3px 8px; font-size:11px; font-weight:700; cursor:pointer;" onclick="document.getElementById('attDrilldownPanel').style.display='none'">✖ Close</button>
+                </div>
+                <input type="text" id="attDrillFilterInput" class="form-control" style="padding:7px 10px; font-size:13px;" placeholder="Filter by Name, ID, or Branch..." onkeyup="renderAttDrilldownItems()">
+                <div class="drill-list-scroll" id="attDrillListContainer"></div>
+              </div>
+
+              <div class="branch-list" style="margin-top:10px;">
                 <div style="font-weight:700; font-size:12px; color:#555; margin-bottom:4px;">Branch-wise Attendance:</div>
                 ${attBranchRows}
               </div>
             </div>
 
+            <!-- CONTRIBUTION SUMMARY & CIRCULAR CHART -->
             <div class="report-box" style="background:#f9fbe7; border-color:#c5e1a5;">
-              <div class="report-heading" style="color:#2e7d32;">💰 Contribution Summary</div>
+              <div class="report-heading" style="color:#2e7d32;">💰 Contribution Status & Chart (${r.program})</div>
               <div class="stat-grid">
                 <div class="stat-tile">
                   <div class="stat-num" style="color:#2e7d32;">₹ ${r.chanda.totalAmount}</div>
-                  <div class="stat-lbl">Total Collection (${r.chanda.families} Families)</div>
+                  <div class="stat-lbl">Total Collection (${paidCount} Paid)</div>
                 </div>
                 <div class="stat-tile">
                   <div class="stat-num" style="font-size:14px; color:#333; padding-top:4px;">💵 ₹${r.chanda.cashAmount}<br>📱 ₹${r.chanda.onlineAmount}</div>
                   <div class="stat-lbl">Cash vs Online</div>
                 </div>
               </div>
-              <div class="branch-list">
+
+              <div class="chart-wrapper">
+                <canvas id="contributionPieChart"></canvas>
+              </div>
+              <div class="chart-hint">👆 Chart ke Green (Paid) ya Red (Pending) hisse par tap karein</div>
+
+              <div class="drill-tabs">
+                <button type="button" class="btn-drill btn-drill-paid" id="btnDrillPaid" onclick="showContribDrilldownList('paid')">✅ Paid (${paidCount})</button>
+                <button type="button" class="btn-drill btn-drill-unpaid" id="btnDrillUnpaid" onclick="showContribDrilldownList('unpaid')">⏳ Pending (${unpaidCount})</button>
+              </div>
+
+              <div class="drill-panel" id="contribDrilldownPanel">
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+                  <b id="contribDrillPanelTitle" style="font-size:13.5px; color:#1a237e;"></b>
+                  <button type="button" style="background:#eee; border:none; border-radius:8px; padding:3px 8px; font-size:11px; font-weight:700; cursor:pointer;" onclick="document.getElementById('contribDrilldownPanel').style.display='none'">✖ Close</button>
+                </div>
+                <input type="text" id="contribDrillFilterInput" class="form-control" style="padding:7px 10px; font-size:13px;" placeholder="Filter by Name, ID, or Branch..." onkeyup="renderContribDrilldownItems()">
+                <div class="drill-list-scroll" id="contribDrillListContainer"></div>
+              </div>
+
+              <div class="branch-list" style="margin-top:10px;">
                 <div style="font-weight:700; font-size:12px; color:#555; margin-bottom:4px;">Branch-wise Collection:</div>
                 ${chandaBranchRows}
               </div>
             </div>
           `;
+
+          renderAttendanceChart(presentCount, absentCount);
+          renderContributionChart(paidCount, unpaidCount);
         } else {
           box.innerHTML = "<div class='loader' style='color:#c62828;'>⚠️ Failed to load report.</div>";
         }
       } catch (e) {
         box.innerHTML = "<div class='loader' style='color:#c62828;'>⚠️ Network Error!</div>";
       }
+    }
+
+    // --- ATTENDANCE CIRCULAR DIAGRAM & DRILLDOWN ---
+    function renderAttendanceChart(presentCount, absentCount) {
+      const ctx = document.getElementById("attendancePieChart");
+      if (!ctx) return;
+
+      if (attendanceChartInstance) {
+        attendanceChartInstance.destroy();
+      }
+
+      attendanceChartInstance = new Chart(ctx, {
+        type: "doughnut",
+        data: {
+          labels: [`Present (${presentCount})`, `Absent (${absentCount})`],
+          datasets: [{
+            data: [presentCount, absentCount],
+            backgroundColor: ["#1a237e", "#fb8c00"],
+            borderColor: "#ffffff",
+            borderWidth: 3,
+            hoverOffset: 8
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          cutout: "58%",
+          onClick: function(evt, elements) {
+            if (elements && elements.length > 0) {
+              const index = elements[0].index;
+              showAttDrilldownList(index === 0 ? "present" : "absent");
+            }
+          },
+          plugins: {
+            legend: {
+              position: "bottom",
+              labels: {
+                font: { size: 12, weight: "bold" },
+                boxWidth: 14
+              }
+            }
+          }
+        }
+      });
+    }
+
+    function showAttDrilldownList(type) {
+      currentAttDrillType = type;
+      const panel = document.getElementById("attDrilldownPanel");
+      const titleEl = document.getElementById("attDrillPanelTitle");
+      const btnPres = document.getElementById("btnAttPresent");
+      const btnAbs = document.getElementById("btnAttAbsent");
+
+      btnPres.classList.toggle("active", type === "present");
+      btnAbs.classList.toggle("active", type === "absent");
+
+      panel.style.display = "block";
+      document.getElementById("attDrillFilterInput").value = "";
+
+      if (type === "present") {
+        titleEl.innerText = "✅ Present Members List";
+        titleEl.style.color = "#1a237e";
+      } else {
+        titleEl.innerText = "❌ Absent Members List";
+        titleEl.style.color = "#e65100";
+      }
+
+      renderAttDrilldownItems();
+      panel.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    }
+
+    function renderAttDrilldownItems() {
+      if (!currentReportData) return;
+      const container = document.getElementById("attDrillListContainer");
+      const q = (document.getElementById("attDrillFilterInput").value || "").trim().toLowerCase();
+
+      if (currentAttDrillType === "present") {
+        const list = (currentReportData.attendance.presentList || []).filter(item =>
+          !q ||
+          item.name.toLowerCase().includes(q) ||
+          item.memberId.toLowerCase().includes(q) ||
+          item.branch.toLowerCase().includes(q) ||
+          item.careOf.toLowerCase().includes(q)
+        );
+
+        if (list.length === 0) {
+          container.innerHTML = "<div style='padding:12px; color:#777; font-size:12.5px; text-align:center;'>Koi present record nahi mila.</div>";
+          return;
+        }
+
+        container.innerHTML = list.map((item, idx) => `
+          <div class="drill-item">
+            <div style="text-align:left;">
+              <b>${idx + 1}. ${item.name}</b> <span style="color:#1a237e;">(${item.memberId})</span><br>
+              <small style="color:#555;">C/o: ${item.careOf} | ${item.branch}</small>
+            </div>
+            <div style="text-align:right; white-space:nowrap;">
+              <b style="color:#2e7d32; font-size:11.5px;">✓ Present</b><br>
+              <small style="color:#666;">${item.time}</small>
+            </div>
+          </div>
+        `).join("");
+      } else {
+        const list = (currentReportData.attendance.absentList || []).filter(item =>
+          !q ||
+          item.name.toLowerCase().includes(q) ||
+          item.memberId.toLowerCase().includes(q) ||
+          item.branch.toLowerCase().includes(q) ||
+          item.careOf.toLowerCase().includes(q)
+        );
+
+        if (list.length === 0) {
+          container.innerHTML = "<div style='padding:12px; color:#2e7d32; font-size:12.5px; font-weight:700; text-align:center;'>🎉 Sabhi members present hain!</div>";
+          return;
+        }
+
+        container.innerHTML = list.map((item, idx) => `
+          <div class="drill-item">
+            <div style="text-align:left;">
+              <b>${idx + 1}. ${item.name}</b> <span style="color:#e65100;">(${item.memberId})</span><br>
+              <small style="color:#555;">C/o: ${item.careOf} | ${item.branch}</small>
+            </div>
+            <button type="button" class="btn-present-mini" style="font-size:11px; padding:5px 9px;" onclick="quickPresentFromReport(this, '${item.memberId}', '${item.name.replace(/'/g, "\\'")}', '${item.branch.replace(/'/g, "\\'")}')">✓ Present</button>
+          </div>
+        `).join("");
+      }
+    }
+
+    async function quickPresentFromReport(btnEl, memberId, name, branch) {
+      const pin = localStorage.getItem("church_admin_pin");
+      const prog = document.getElementById("reportProgramSelect").value;
+      if (!prog || prog === "ALL") {
+        alert("Pehle upar dropdown se kisi ek specific Program ko select karein (All Programs mein direct mark nahi hoga).");
+        return;
+      }
+
+      btnEl.disabled = true;
+      btnEl.innerText = "⏳...";
+      const url = `${SCRIPT_URL}?action=scan&id=${encodeURIComponent(memberId)}&pin=${encodeURIComponent(pin)}&program=${encodeURIComponent(prog)}`;
+
+      try {
+        const res = await fetch(url);
+        const data = await res.json();
+        if (data.status === "success" || data.status === "already_marked") {
+          playBeep("success");
+          btnEl.innerText = "✓ Done";
+          btnEl.style.background = "#1a237e";
+          setTimeout(() => loadProgramReport(), 600);
+        } else {
+          btnEl.disabled = false;
+          btnEl.innerText = "✓ Present";
+          alert("Error marking present!");
+        }
+      } catch (e) {
+        btnEl.disabled = false;
+        btnEl.innerText = "✓ Present";
+        alert("Network Error!");
+      }
+    }
+
+    // --- CONTRIBUTION CIRCULAR DIAGRAM & DRILLDOWN ---
+    function renderContributionChart(paidCount, unpaidCount) {
+      const ctx = document.getElementById("contributionPieChart");
+      if (!ctx) return;
+
+      if (contributionChartInstance) {
+        contributionChartInstance.destroy();
+      }
+
+      contributionChartInstance = new Chart(ctx, {
+        type: "doughnut",
+        data: {
+          labels: [`Paid (${paidCount})`, `Pending (${unpaidCount})`],
+          datasets: [{
+            data: [paidCount, unpaidCount],
+            backgroundColor: ["#2e7d32", "#e53935"],
+            borderColor: "#ffffff",
+            borderWidth: 3,
+            hoverOffset: 8
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          cutout: "58%",
+          onClick: function(evt, elements) {
+            if (elements && elements.length > 0) {
+              const index = elements[0].index;
+              showContribDrilldownList(index === 0 ? "paid" : "unpaid");
+            }
+          },
+          plugins: {
+            legend: {
+              position: "bottom",
+              labels: {
+                font: { size: 12, weight: "bold" },
+                boxWidth: 14
+              }
+            }
+          }
+        }
+      });
+    }
+
+    function showContribDrilldownList(type) {
+      currentContribDrillType = type;
+      const panel = document.getElementById("contribDrilldownPanel");
+      const titleEl = document.getElementById("contribDrillPanelTitle");
+      const btnPaid = document.getElementById("btnDrillPaid");
+      const btnUnpaid = document.getElementById("btnDrillUnpaid");
+
+      btnPaid.classList.toggle("active", type === "paid");
+      btnUnpaid.classList.toggle("active", type === "unpaid");
+
+      panel.style.display = "block";
+      document.getElementById("contribDrillFilterInput").value = "";
+
+      if (type === "paid") {
+        titleEl.innerText = "✅ Contribution Paid List";
+        titleEl.style.color = "#2e7d32";
+      } else {
+        titleEl.innerText = "⏳ Contribution Pending (Unpaid) List";
+        titleEl.style.color = "#c62828";
+      }
+
+      renderContribDrilldownItems();
+      panel.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    }
+
+    function renderContribDrilldownItems() {
+      if (!currentReportData) return;
+      const container = document.getElementById("contribDrillListContainer");
+      const q = (document.getElementById("contribDrillFilterInput").value || "").trim().toLowerCase();
+
+      if (currentContribDrillType === "paid") {
+        const list = (currentReportData.chanda.paidList || []).filter(item =>
+          !q ||
+          item.name.toLowerCase().includes(q) ||
+          item.memberId.toLowerCase().includes(q) ||
+          item.branch.toLowerCase().includes(q) ||
+          item.careOf.toLowerCase().includes(q)
+        );
+
+        if (list.length === 0) {
+          container.innerHTML = "<div style='padding:12px; color:#777; font-size:12.5px; text-align:center;'>Koi record nahi mila.</div>";
+          return;
+        }
+
+        container.innerHTML = list.map((item, idx) => `
+          <div class="drill-item">
+            <div style="text-align:left;">
+              <b>${idx + 1}. ${item.name}</b> <span style="color:#1a237e;">(${item.memberId})</span><br>
+              <small style="color:#555;">C/o: ${item.careOf} | ${item.branch}</small>
+            </div>
+            <div style="text-align:right; white-space:nowrap;">
+              <b style="color:#2e7d32; font-size:13.5px;">₹${item.amount}</b><br>
+              <small style="color:#666;">${item.mode}</small>
+            </div>
+          </div>
+        `).join("");
+      } else {
+        const list = (currentReportData.chanda.unpaidList || []).filter(item =>
+          !q ||
+          item.name.toLowerCase().includes(q) ||
+          item.memberId.toLowerCase().includes(q) ||
+          item.branch.toLowerCase().includes(q) ||
+          item.careOf.toLowerCase().includes(q)
+        );
+
+        if (list.length === 0) {
+          container.innerHTML = "<div style='padding:12px; color:#2e7d32; font-size:12.5px; font-weight:700; text-align:center;'>🎉 Sabhi ka contribution jama ho chuka hai!</div>";
+          return;
+        }
+
+        container.innerHTML = list.map((item, idx) => `
+          <div class="drill-item">
+            <div style="text-align:left;">
+              <b>${idx + 1}. ${item.name}</b> <span style="color:#c62828;">(${item.memberId})</span><br>
+              <small style="color:#555;">C/o: ${item.careOf} | ${item.branch}</small>
+            </div>
+            <button type="button" class="btn-card-mini" style="background:#e65100;" onclick="quickPayFromReport('${item.memberId}', '${item.name.replace(/'/g, "\\'")}', '${item.careOf.replace(/'/g, "\\'")}', '${item.branch.replace(/'/g, "\\'")}', '${item.mobile}')">💰 Pay</button>
+          </div>
+        `).join("");
+      }
+    }
+
+    function quickPayFromReport(memberId, name, careOf, branch, mobile) {
+      openChandaMode();
+      selectMemberForContribution({
+        memberId: memberId,
+        name: name,
+        careOf: careOf,
+        branch: branch,
+        mobile: mobile
+      });
     }
 
     // --- ADMIN FULL ID LOOKUP MODE ---
