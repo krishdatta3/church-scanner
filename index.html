@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>Church Membership, Attendance & Chanda</title>
+  <title>Church Membership, Attendance & Contribution</title>
   <script src="https://unpkg.com/html5-qrcode" type="text/javascript"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
   <style>
@@ -219,7 +219,7 @@
   <div class="card">
     <div class="top-bar">
       <button class="btn-mode" id="scanToggleBtn" onclick="openAttendanceOrScan()">📋 Attend</button>
-      <button class="btn-mode btn-chanda" id="chandaModeBtn" onclick="openChandaMode()">💰 Chanda</button>
+      <button class="btn-mode btn-chanda" id="chandaModeBtn" onclick="openChandaMode()">💰 Contrib.</button>
       <button class="btn-mode btn-lookup" id="lookupModeBtn" onclick="openLookupMode()">🪪 ID Card</button>
       <button class="btn-mode btn-report" id="reportModeBtn" onclick="openReportMode()">📊 Report</button>
       <button class="btn-mode" id="adminBtn" onclick="toggleAdmin()">🔒 Admin</button>
@@ -291,7 +291,7 @@
       </div>
     </div>
 
-    <!-- CHANDA / CONTRIBUTION SECTION -->
+    <!-- CONTRIBUTION SECTION -->
     <div id="chandaSection">
       <div class="form-group">
         <label>1. Select Program / Event:</label>
@@ -321,7 +321,7 @@
       <!-- Amount & Payment Form -->
       <div id="paymentFields" style="display:none;">
         <div class="form-group">
-          <label>3. Chanda Amount (₹):</label>
+          <label>3. Contribution Amount (₹):</label>
           <input type="number" id="chandaAmount" class="form-control" value="1000" placeholder="Enter amount (e.g. 1000 or 500)">
         </div>
 
@@ -787,7 +787,7 @@
       document.getElementById("scannerSection").style.display = "block";
 
       if (purpose === "chanda") {
-        document.getElementById("pageSubTitle").innerText = "Scan QR for Chanda Entry";
+        document.getElementById("pageSubTitle").innerText = "Scan QR for Contribution Entry";
       } else if (purpose === "lookup") {
         document.getElementById("pageSubTitle").innerText = "Scan QR to View Full Member Details";
       } else {
@@ -960,7 +960,7 @@
             </div>
 
             <div class="report-box" style="background:#f9fbe7; border-color:#c5e1a5;">
-              <div class="report-heading" style="color:#2e7d32;">💰 Chanda / Contribution Summary</div>
+              <div class="report-heading" style="color:#2e7d32;">💰 Contribution Summary</div>
               <div class="stat-grid">
                 <div class="stat-tile">
                   <div class="stat-num" style="color:#2e7d32;">₹ ${r.chanda.totalAmount}</div>
@@ -1056,13 +1056,13 @@
       }
     }
 
-    // --- CHANDA / CONTRIBUTION LOGIC ---
+    // --- CONTRIBUTION LOGIC ---
     async function openChandaMode() {
       if (!ensureAdmin()) return;
       if (isScanning) await stopScanner();
       hideAllSections();
       document.getElementById("chandaSection").style.display = "block";
-      document.getElementById("pageSubTitle").innerText = "Family Contribution / Chanda Entry";
+      document.getElementById("pageSubTitle").innerText = "Family Contribution Entry";
     }
 
     let searchTimer = null;
@@ -1233,7 +1233,7 @@
       } catch (e) {
         playBeep("success");
         enqueueOfflineRequest({
-          type: "chanda",
+          type: "contribution",
           name: selectedMemberForChanda.name,
           amount: amount,
           url: url,
