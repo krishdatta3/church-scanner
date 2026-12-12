@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>Church Membership, Attendance & Contribution</title>
+  <title>Church Membership, Attendance & Donation</title>
   <script src="https://unpkg.com/html5-qrcode" type="text/javascript"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
@@ -272,7 +272,7 @@
   <div class="card">
     <div class="top-bar">
       <button class="btn-mode" id="scanToggleBtn" onclick="openAttendanceOrScan()">📋 Attend</button>
-      <button class="btn-mode btn-chanda" id="chandaModeBtn" onclick="openChandaMode()">💰 Contrib.</button>
+      <button class="btn-mode btn-chanda" id="chandaModeBtn" onclick="openChandaMode()">💰 Donation</button>
       <button class="btn-mode btn-lookup" id="lookupModeBtn" onclick="openLookupMode()">🪪 ID Card</button>
       <button class="btn-mode btn-report" id="reportModeBtn" onclick="openReportMode()">📊 Report</button>
       <button class="btn-mode" id="adminBtn" onclick="toggleAdmin()">🔒 Admin</button>
@@ -344,10 +344,10 @@
       </div>
     </div>
 
-    <!-- CONTRIBUTION SECTION -->
+    <!-- DONATION SECTION -->
     <div id="chandaSection">
       <div class="form-group">
-        <label>Contribution Type:</label>
+        <label>Donation Type:</label>
         <div class="mode-switch-row">
           <button type="button" class="btn-pill active" id="btnEntryModeFamily" onclick="setContribEntryMode('family')">👨‍👩‍👧‍👦 Family-wise</button>
           <button type="button" class="btn-pill" id="btnEntryModeIndiv" onclick="setContribEntryMode('individual')">👤 Individual</button>
@@ -382,7 +382,7 @@
       <!-- Amount & Payment Form -->
       <div id="paymentFields" style="display:none;">
         <div class="form-group">
-          <label>3. Contribution Amount (₹):</label>
+          <label>3. Donation Amount (₹):</label>
           <input type="number" id="chandaAmount" class="form-control" value="1000" placeholder="Enter amount (e.g. 1000 or 500)">
         </div>
 
@@ -399,7 +399,7 @@
           <input type="text" id="chandaRemarks" class="form-control" placeholder="Any note...">
         </div>
 
-        <button class="btn-submit" id="saveChandaBtn" onclick="submitContribution()">✅ Save Contribution & Generate Receipt</button>
+        <button class="btn-submit" id="saveChandaBtn" onclick="submitContribution()">✅ Save Donation & Generate Receipt</button>
       </div>
 
       <!-- Digital Receipt Display -->
@@ -407,7 +407,7 @@
         <div style="font-size:11px; font-weight:800; color:#1a237e; text-transform:uppercase; margin-bottom:4px;">
           ALL INDIA ETERNAL LIVING LIGHT CHURCH FOUNDATION
         </div>
-        <div style="font-weight:800; color:#33691e; font-size:15px;" id="recHeaderTitle">✓ CONTRIBUTION RECEIPT</div>
+        <div style="font-weight:800; color:#33691e; font-size:15px;" id="recHeaderTitle">✓ DONATION RECEIPT</div>
         <div style="font-size:12px; color:#555;" id="recNoTime"></div>
         <div class="receipt-amount" id="recAmount"></div>
         <table class="receipt-table">
@@ -422,7 +422,7 @@
           <button type="button" class="btn-share-wa-direct" id="directWaBtn" style="display:none;" onclick="shareReceiptWhatsApp(true)">📲 Direct Send to Member's WhatsApp</button>
           <button type="button" class="btn-share-wa" onclick="shareReceiptWhatsApp(false)">📤 Share on WhatsApp (Select Contact)</button>
           <button type="button" class="btn-share-img" id="shareImgBtn" onclick="shareReceiptImage()">🖼️ Share Receipt Photo</button>
-          <button type="button" class="btn-next-entry" onclick="resetChandaForm()">+ Next Entry</button>
+          <button type="button" class="btn-next-entry" onclick="resetChandaForm()">+ Next Donation Entry</button>
         </div>
       </div>
     </div>
@@ -481,8 +481,8 @@
       document.getElementById("btnEntryModeFamily").classList.toggle("active", mode === "family");
       document.getElementById("btnEntryModeIndiv").classList.toggle("active", mode === "individual");
       document.getElementById("pageSubTitle").innerText = mode === "family"
-        ? "Family-wise Contribution Entry"
-        : "Individual Contribution Entry";
+        ? "Family-wise Donation Entry"
+        : "Individual Donation Entry";
 
       if (selectedMemberForChanda) {
         selectMemberForContribution(selectedMemberForChanda);
@@ -875,7 +875,7 @@
       document.getElementById("scannerSection").style.display = "block";
 
       if (purpose === "chanda") {
-        document.getElementById("pageSubTitle").innerText = "Scan QR for Contribution Entry";
+        document.getElementById("pageSubTitle").innerText = "Scan QR for Donation Entry";
       } else if (purpose === "lookup") {
         document.getElementById("pageSubTitle").innerText = "Scan QR to View Full Member Details";
       } else {
@@ -1030,7 +1030,7 @@
 
           const chandaBranchRows = Object.entries(r.chanda.branches).length > 0
             ? Object.entries(r.chanda.branches).map(([b, amt]) => `<div class="branch-row"><span>${b}</span><b>₹ ${amt}</b></div>`).join("")
-            : "<div style='color:#888; font-size:12px;'>No contribution recorded yet.</div>";
+            : "<div style='color:#888; font-size:12px;'>No donation recorded yet.</div>";
 
           box.innerHTML = `
             <!-- ATTENDANCE SUMMARY & CIRCULAR CHART -->
@@ -1072,9 +1072,9 @@
               </div>
             </div>
 
-            <!-- CONTRIBUTION SUMMARY & CIRCULAR CHART -->
+            <!-- DONATION SUMMARY & CIRCULAR CHART -->
             <div class="report-box" style="background:#f9fbe7; border-color:#c5e1a5;">
-              <div class="report-heading" style="color:#2e7d32;">💰 Contribution Status & Chart (${r.program})</div>
+              <div class="report-heading" style="color:#2e7d32;">💰 Donation Status & Chart (${r.program})</div>
 
               <!-- Family-wise vs Individual Toggle in Report -->
               <div class="mode-switch-row" style="margin-bottom:10px; background:#e6ee9c;">
@@ -1113,7 +1113,7 @@
               </div>
 
               <div class="branch-list" style="margin-top:10px;">
-                <div style="font-weight:700; font-size:12px; color:#555; margin-bottom:4px;">Branch-wise Collection:</div>
+                <div style="font-weight:700; font-size:12px; color:#555; margin-bottom:4px;">Branch-wise Donation:</div>
                 ${chandaBranchRows}
               </div>
             </div>
@@ -1321,7 +1321,7 @@
       }
     }
 
-    // --- CONTRIBUTION CIRCULAR DIAGRAM & DRILLDOWN ---
+    // --- DONATION CIRCULAR DIAGRAM & DRILLDOWN ---
     function renderContributionChart(paidVal, unpaidVal, greenLbl, redLbl) {
       const ctx = document.getElementById("contributionPieChart");
       if (!ctx) return;
@@ -1388,7 +1388,7 @@
       const q = (document.getElementById("contribDrillFilterInput").value || "").trim().toLowerCase();
 
       if (currentContribDrillType === "paid") {
-        titleEl.innerText = "✅ Contribution Paid Receipts";
+        titleEl.innerText = "✅ Donation Paid Receipts";
         titleEl.style.color = "#2e7d32";
 
         const list = (currentReportData.chanda.paidList || []).filter(item =>
@@ -1418,8 +1418,8 @@
         `).join("");
       } else {
         titleEl.innerText = reportViewMode === "family"
-          ? "⏳ Pending (Family-wise Unpaid)"
-          : "⏳ Pending (Individual Unpaid)";
+          ? "⏳ Donation Pending (Family-wise Unpaid)"
+          : "⏳ Donation Pending (Individual Unpaid)";
         titleEl.style.color = "#c62828";
 
         const sourceList = reportViewMode === "family"
@@ -1435,7 +1435,7 @@
         );
 
         if (list.length === 0) {
-          container.innerHTML = "<div style='padding:12px; color:#2e7d32; font-size:12.5px; font-weight:700; text-align:center;'>🎉 Sabhi ka contribution jama ho chuka hai!</div>";
+          container.innerHTML = "<div style='padding:12px; color:#2e7d32; font-size:12.5px; font-weight:700; text-align:center;'>🎉 Sabhi ka donation jama ho chuka hai!</div>";
           return;
         }
 
@@ -1534,15 +1534,15 @@
       }
     }
 
-    // --- CONTRIBUTION LOGIC ---
+    // --- DONATION LOGIC ---
     async function openChandaMode() {
       if (!ensureAdmin()) return;
       if (isScanning) await stopScanner();
       hideAllSections();
       document.getElementById("chandaSection").style.display = "block";
       document.getElementById("pageSubTitle").innerText = contribEntryMode === "family"
-        ? "Family-wise Contribution Entry"
-        : "Individual Contribution Entry";
+        ? "Family-wise Donation Entry"
+        : "Individual Donation Entry";
     }
 
     let searchTimer = null;
@@ -1602,7 +1602,7 @@
 
       const warnBox = document.getElementById("dupWarningBox");
       warnBox.style.display = "block";
-      warnBox.innerText = "⏳ Checking previous contributions...";
+      warnBox.innerText = "⏳ Checking previous donations...";
 
       const program = getActiveProgramName();
       const pin = localStorage.getItem("church_admin_pin");
@@ -1640,7 +1640,7 @@
         titleEl.innerText = "📥 RECEIPT (SAVED OFFLINE)";
         titleEl.style.color = "#e65100";
       } else {
-        titleEl.innerText = "✓ CONTRIBUTION RECEIPT";
+        titleEl.innerText = "✓ DONATION RECEIPT";
         titleEl.style.color = "#33691e";
       }
 
@@ -1709,12 +1709,12 @@
           }
           displayGeneratedReceipt(r, false);
         } else {
-          alert("Error saving contribution!");
+          alert("Error saving donation!");
         }
       } catch (e) {
         playBeep("success");
         enqueueOfflineRequest({
-          type: "contribution",
+          type: "donation",
           name: selectedMemberForChanda.name,
           amount: amount,
           url: url,
@@ -1738,7 +1738,7 @@
       }
 
       btn.disabled = false;
-      btn.innerText = "✅ Save Contribution & Generate Receipt";
+      btn.innerText = "✅ Save Donation & Generate Receipt";
     }
 
     function shareReceiptWhatsApp(isDirectToMember) {
@@ -1751,7 +1751,7 @@
       const mode = document.getElementById("recMode").innerText;
 
       const msg = `*ALL INDIA ETERNAL LIVING LIGHT CHURCH FOUNDATION*\n`
-        + `✅ *CONTRIBUTION RECEIPT*\n`
+        + `✅ *DONATION RECEIPT*\n`
         + `----------------------------------\n`
         + `*Receipt:* ${noTime}\n`
         + `*Amount:* *${amount}*\n`
@@ -1761,7 +1761,7 @@
         + `*Branch:* ${branch}\n`
         + `*Mode:* ${mode}\n`
         + `----------------------------------\n`
-        + `Thank you for your contribution! God bless you. 🙏`;
+        + `Thank you for your donation! God bless you. 🙏`;
 
       const phone = (isDirectToMember && lastReceiptData) ? getCleanIndianPhone(lastReceiptData.mobile) : "";
       const waUrl = phone
@@ -1792,13 +1792,13 @@
         canvas.toBlob(async (blob) => {
           const fileName = (lastReceiptData && lastReceiptData.receiptNo)
             ? `Receipt_${lastReceiptData.receiptNo}.png`
-            : "Contribution_Receipt.png";
+            : "Donation_Receipt.png";
           const file = new File([blob], fileName, { type: "image/png" });
 
           if (navigator.canShare && navigator.canShare({ files: [file] })) {
             await navigator.share({
-              title: "Contribution Receipt",
-              text: "All India Eternal Living Light Church Foundation - Contribution Receipt",
+              title: "Donation Receipt",
+              text: "All India Eternal Living Light Church Foundation - Donation Receipt",
               files: [file]
             });
           } else {
