@@ -71,6 +71,22 @@
     .sub-title { font-size: 13px; font-weight: 600; color: #666; }
     .divider { border: 0; border-top: 1px solid #edf0f5; margin: 12px 0; }
 
+    /* Mode Switcher Pill */
+    .mode-switch-row {
+      display: flex; background: #eceff1; padding: 4px; border-radius: 12px; gap: 4px;
+    }
+    .btn-pill {
+      flex: 1; padding: 8px 6px; border: none; border-radius: 9px;
+      font-size: 12.5px; font-weight: 700; cursor: pointer;
+      background: transparent; color: #555;
+    }
+    .btn-pill.active {
+      background: #1a237e; color: #fff; box-shadow: 0 2px 6px rgba(0,0,0,0.12);
+    }
+    .btn-pill.active-green {
+      background: #2e7d32; color: #fff; box-shadow: 0 2px 6px rgba(0,0,0,0.12);
+    }
+
     /* Scanner & Attendance Status */
     #scannerSection { display: none; margin-top: 10px; }
     #reader { width: 100%; border-radius: 12px; overflow: hidden; border: 2px solid #1a237e; }
@@ -157,7 +173,7 @@
       border-bottom: 1px dashed #e0e0e0;
     }
     .chart-wrapper {
-      position: relative; width: 210px; height: 210px; margin: 10px auto;
+      position: relative; width: 215px; height: 215px; margin: 10px auto;
     }
     .chart-hint {
       font-size: 11.5px; color: #555; text-align: center; margin-bottom: 8px; font-weight: 600;
@@ -167,7 +183,7 @@
     }
     .btn-drill {
       flex: 1; padding: 9px 6px; border-radius: 10px; border: none;
-      font-size: 12.5px; font-weight: 800; cursor: pointer;
+      font-size: 12px; font-weight: 800; cursor: pointer;
     }
     .btn-drill-paid { background: #e8f5e9; color: #2e7d32; border: 1.5px solid #a5d6a7; }
     .btn-drill-paid.active { background: #2e7d32; color: #fff; }
@@ -331,6 +347,14 @@
     <!-- CONTRIBUTION SECTION -->
     <div id="chandaSection">
       <div class="form-group">
+        <label>Contribution Type:</label>
+        <div class="mode-switch-row">
+          <button type="button" class="btn-pill active" id="btnEntryModeFamily" onclick="setContribEntryMode('family')">👨‍👩‍👧‍👦 Family-wise</button>
+          <button type="button" class="btn-pill" id="btnEntryModeIndiv" onclick="setContribEntryMode('individual')">👤 Individual</button>
+        </div>
+      </div>
+
+      <div class="form-group">
         <label>1. Select Program / Event:</label>
         <select id="chandaProgramSelect" class="form-control" onchange="handleProgramDropdownChange('chanda')"></select>
         <input type="text" id="chandaProgramCustom" class="form-control" style="display:none; margin-top:6px;" placeholder="Type new program name..." oninput="syncCustomProgram(this.value)">
@@ -352,7 +376,7 @@
         <div style="font-size:13px; color:#444;" id="selDetails"></div>
       </div>
 
-      <!-- Duplicate Family Warning -->
+      <!-- Duplicate Warning -->
       <div id="dupWarningBox" class="dup-warning"></div>
 
       <!-- Amount & Payment Form -->
@@ -398,7 +422,7 @@
           <button type="button" class="btn-share-wa-direct" id="directWaBtn" style="display:none;" onclick="shareReceiptWhatsApp(true)">📲 Direct Send to Member's WhatsApp</button>
           <button type="button" class="btn-share-wa" onclick="shareReceiptWhatsApp(false)">📤 Share on WhatsApp (Select Contact)</button>
           <button type="button" class="btn-share-img" id="shareImgBtn" onclick="shareReceiptImage()">🖼️ Share Receipt Photo</button>
-          <button type="button" class="btn-next-entry" onclick="resetChandaForm()">+ Next Family Entry</button>
+          <button type="button" class="btn-next-entry" onclick="resetChandaForm()">+ Next Entry</button>
         </div>
       </div>
     </div>
@@ -449,6 +473,28 @@
     let attendanceChartInstance = null;
     let currentContribDrillType = "paid";
     let currentAttDrillType = "present";
+    let contribEntryMode = "family"; // 'family' or 'individual'
+    let reportViewMode = "family";   // 'family' or 'individual'
+
+    function setContribEntryMode(mode) {
+      contribEntryMode = mode;
+      document.getElementById("btnEntryModeFamily").classList.toggle("active", mode === "family");
+      document.getElementById("btnEntryModeIndiv").classList.toggle("active", mode === "individual");
+      document.getElementById("pageSubTitle").innerText = mode === "family"
+        ? "Family-wise Contribution Entry"
+        : "Individual Contribution Entry";
+
+      if (selectedMemberForChanda) {
+        selectMemberForContribution(selectedMemberForChanda);
+      }
+    }
+
+    function setReportViewMode(mode) {
+      reportViewMode = mode;
+      document.getElementById("btnRepModeFamily").classList.toggle("active-green", mode === "family");
+      document.getElementById("btnRepModeIndiv").classList.toggle("active-green", mode === "individual");
+      refreshContributionReportUI();
+    }
 
     // --- OFFLINE QUEUE & AUTO-SYNC SYSTEM ---
     function getOfflineQueue() {
@@ -975,9 +1021,6 @@
           const r = data.report;
           currentReportData = r;
 
-          const paidCount = (r.chanda.paidList || []).length;
-          const unpaidCount = (r.chanda.unpaidList || []).length;
-
           const presentCount = (r.attendance.presentList || []).length;
           const absentCount = (r.attendance.absentList || []).length;
 
@@ -995,7 +1038,7 @@
               <div class="report-heading">📋 Attendance Status & Chart (${r.program})</div>
               <div class="stat-grid">
                 <div class="stat-tile">
-                  <div class="stat-num">${r.attendance.total}</div>
+                  <div class="stat-num">${r.attendance.total} / ${r.totalActiveMembers || (presentCount + absentCount)}</div>
                   <div class="stat-lbl">Total Present</div>
                 </div>
                 <div class="stat-tile">
@@ -1032,10 +1075,17 @@
             <!-- CONTRIBUTION SUMMARY & CIRCULAR CHART -->
             <div class="report-box" style="background:#f9fbe7; border-color:#c5e1a5;">
               <div class="report-heading" style="color:#2e7d32;">💰 Contribution Status & Chart (${r.program})</div>
+
+              <!-- Family-wise vs Individual Toggle in Report -->
+              <div class="mode-switch-row" style="margin-bottom:10px; background:#e6ee9c;">
+                <button type="button" class="btn-pill ${reportViewMode === 'family' ? 'active-green' : ''}" id="btnRepModeFamily" onclick="setReportViewMode('family')">👨‍👩‍👧‍👦 Family-wise</button>
+                <button type="button" class="btn-pill ${reportViewMode === 'individual' ? 'active-green' : ''}" id="btnRepModeIndiv" onclick="setReportViewMode('individual')">👤 Individual</button>
+              </div>
+
               <div class="stat-grid">
                 <div class="stat-tile">
                   <div class="stat-num" style="color:#2e7d32;">₹ ${r.chanda.totalAmount}</div>
-                  <div class="stat-lbl">Total Collection (${paidCount} Paid)</div>
+                  <div class="stat-lbl">${r.chanda.receiptsCount} Receipts Collected</div>
                 </div>
                 <div class="stat-tile">
                   <div class="stat-num" style="font-size:14px; color:#333; padding-top:4px;">💵 ₹${r.chanda.cashAmount}<br>📱 ₹${r.chanda.onlineAmount}</div>
@@ -1046,11 +1096,11 @@
               <div class="chart-wrapper">
                 <canvas id="contributionPieChart"></canvas>
               </div>
-              <div class="chart-hint">👆 Chart ke Green (Paid) ya Red (Pending) hisse par tap karein</div>
+              <div class="chart-hint" id="contribChartHint">👆 Chart ke Green (Paid) ya Red (Pending) hisse par tap karein</div>
 
               <div class="drill-tabs">
-                <button type="button" class="btn-drill btn-drill-paid" id="btnDrillPaid" onclick="showContribDrilldownList('paid')">✅ Paid (${paidCount})</button>
-                <button type="button" class="btn-drill btn-drill-unpaid" id="btnDrillUnpaid" onclick="showContribDrilldownList('unpaid')">⏳ Pending (${unpaidCount})</button>
+                <button type="button" class="btn-drill btn-drill-paid" id="btnDrillPaid" onclick="showContribDrilldownList('paid')"></button>
+                <button type="button" class="btn-drill btn-drill-unpaid" id="btnDrillUnpaid" onclick="showContribDrilldownList('unpaid')"></button>
               </div>
 
               <div class="drill-panel" id="contribDrilldownPanel">
@@ -1070,12 +1120,46 @@
           `;
 
           renderAttendanceChart(presentCount, absentCount);
-          renderContributionChart(paidCount, unpaidCount);
+          refreshContributionReportUI();
         } else {
           box.innerHTML = "<div class='loader' style='color:#c62828;'>⚠️ Failed to load report.</div>";
         }
       } catch (e) {
         box.innerHTML = "<div class='loader' style='color:#c62828;'>⚠️ Network Error!</div>";
+      }
+    }
+
+    function refreshContributionReportUI() {
+      if (!currentReportData) return;
+      const c = currentReportData.chanda;
+      const receiptsCount = (c.paidList || []).length;
+
+      let greenChartVal = 0;
+      let redChartVal = 0;
+      let greenLabel = "";
+      let redLabel = "";
+
+      if (reportViewMode === "family") {
+        greenChartVal = c.familyCoveredCount || receiptsCount;
+        redChartVal = (c.unpaidFamilyList || []).length;
+        greenLabel = `Covered (${greenChartVal} / ${receiptsCount} Rec.)`;
+        redLabel = `Pending (${redChartVal})`;
+        document.getElementById("btnDrillPaid").innerText = `✅ Paid (${receiptsCount} Rec / ${greenChartVal} Mem)`;
+        document.getElementById("btnDrillUnpaid").innerText = `⏳ Pending (${redChartVal})`;
+      } else {
+        greenChartVal = receiptsCount;
+        redChartVal = (c.unpaidIndividualList || []).length;
+        greenLabel = `Paid (${greenChartVal})`;
+        redLabel = `Pending (${redChartVal})`;
+        document.getElementById("btnDrillPaid").innerText = `✅ Paid (${greenChartVal})`;
+        document.getElementById("btnDrillUnpaid").innerText = `⏳ Pending (${redChartVal})`;
+      }
+
+      renderContributionChart(greenChartVal, redChartVal, greenLabel, redLabel);
+
+      const panel = document.getElementById("contribDrilldownPanel");
+      if (panel && panel.style.display === "block") {
+        renderContribDrilldownItems();
       }
     }
 
@@ -1238,7 +1322,7 @@
     }
 
     // --- CONTRIBUTION CIRCULAR DIAGRAM & DRILLDOWN ---
-    function renderContributionChart(paidCount, unpaidCount) {
+    function renderContributionChart(paidVal, unpaidVal, greenLbl, redLbl) {
       const ctx = document.getElementById("contributionPieChart");
       if (!ctx) return;
 
@@ -1249,9 +1333,9 @@
       contributionChartInstance = new Chart(ctx, {
         type: "doughnut",
         data: {
-          labels: [`Paid (${paidCount})`, `Pending (${unpaidCount})`],
+          labels: [greenLbl, redLbl],
           datasets: [{
-            data: [paidCount, unpaidCount],
+            data: [paidVal, unpaidVal],
             backgroundColor: ["#2e7d32", "#e53935"],
             borderColor: "#ffffff",
             borderWidth: 3,
@@ -1272,8 +1356,8 @@
             legend: {
               position: "bottom",
               labels: {
-                font: { size: 12, weight: "bold" },
-                boxWidth: 14
+                font: { size: 11.5, weight: "bold" },
+                boxWidth: 13
               }
             }
           }
@@ -1284,7 +1368,6 @@
     function showContribDrilldownList(type) {
       currentContribDrillType = type;
       const panel = document.getElementById("contribDrilldownPanel");
-      const titleEl = document.getElementById("contribDrillPanelTitle");
       const btnPaid = document.getElementById("btnDrillPaid");
       const btnUnpaid = document.getElementById("btnDrillUnpaid");
 
@@ -1294,14 +1377,6 @@
       panel.style.display = "block";
       document.getElementById("contribDrillFilterInput").value = "";
 
-      if (type === "paid") {
-        titleEl.innerText = "✅ Contribution Paid List";
-        titleEl.style.color = "#2e7d32";
-      } else {
-        titleEl.innerText = "⏳ Contribution Pending (Unpaid) List";
-        titleEl.style.color = "#c62828";
-      }
-
       renderContribDrilldownItems();
       panel.scrollIntoView({ behavior: "smooth", block: "nearest" });
     }
@@ -1309,9 +1384,13 @@
     function renderContribDrilldownItems() {
       if (!currentReportData) return;
       const container = document.getElementById("contribDrillListContainer");
+      const titleEl = document.getElementById("contribDrillPanelTitle");
       const q = (document.getElementById("contribDrillFilterInput").value || "").trim().toLowerCase();
 
       if (currentContribDrillType === "paid") {
+        titleEl.innerText = "✅ Contribution Paid Receipts";
+        titleEl.style.color = "#2e7d32";
+
         const list = (currentReportData.chanda.paidList || []).filter(item =>
           !q ||
           item.name.toLowerCase().includes(q) ||
@@ -1338,7 +1417,16 @@
           </div>
         `).join("");
       } else {
-        const list = (currentReportData.chanda.unpaidList || []).filter(item =>
+        titleEl.innerText = reportViewMode === "family"
+          ? "⏳ Pending (Family-wise Unpaid)"
+          : "⏳ Pending (Individual Unpaid)";
+        titleEl.style.color = "#c62828";
+
+        const sourceList = reportViewMode === "family"
+          ? (currentReportData.chanda.unpaidFamilyList || [])
+          : (currentReportData.chanda.unpaidIndividualList || []);
+
+        const list = sourceList.filter(item =>
           !q ||
           item.name.toLowerCase().includes(q) ||
           item.memberId.toLowerCase().includes(q) ||
@@ -1365,6 +1453,7 @@
 
     function quickPayFromReport(memberId, name, careOf, branch, mobile) {
       openChandaMode();
+      setContribEntryMode(reportViewMode);
       selectMemberForContribution({
         memberId: memberId,
         name: name,
@@ -1451,7 +1540,9 @@
       if (isScanning) await stopScanner();
       hideAllSections();
       document.getElementById("chandaSection").style.display = "block";
-      document.getElementById("pageSubTitle").innerText = "Family Contribution Entry";
+      document.getElementById("pageSubTitle").innerText = contribEntryMode === "family"
+        ? "Family-wise Contribution Entry"
+        : "Individual Contribution Entry";
     }
 
     let searchTimer = null;
@@ -1511,17 +1602,18 @@
 
       const warnBox = document.getElementById("dupWarningBox");
       warnBox.style.display = "block";
-      warnBox.innerText = "⏳ Checking previous family contributions...";
+      warnBox.innerText = "⏳ Checking previous contributions...";
 
       const program = getActiveProgramName();
       const pin = localStorage.getItem("church_admin_pin");
-      const url = `${SCRIPT_URL}?action=check_chanda&program=${encodeURIComponent(program)}&memberId=${encodeURIComponent(member.memberId)}&careOf=${encodeURIComponent(member.careOf)}&branch=${encodeURIComponent(member.branch)}&pin=${encodeURIComponent(pin)}`;
+      const url = `${SCRIPT_URL}?action=check_chanda&program=${encodeURIComponent(program)}&memberId=${encodeURIComponent(member.memberId)}&careOf=${encodeURIComponent(member.careOf)}&branch=${encodeURIComponent(member.branch)}&contribMode=${encodeURIComponent(contribEntryMode)}&pin=${encodeURIComponent(pin)}`;
 
       try {
         const res = await fetch(url);
         const data = await res.json();
         if (data.existing) {
-          warnBox.innerHTML = `⚠️ ALERT: Is parivar ne <b>${program}</b> ke liye pehle hi <b>₹${data.existing.amount}</b> jama kar diya hai! (Receipt: ${data.existing.receiptNo}, Paid by: ${data.existing.paidBy})`;
+          const scopeText = contribEntryMode === "family" ? "Is parivar ne" : "Is member ne";
+          warnBox.innerHTML = `⚠️ ALERT: ${scopeText} <b>${program}</b> ke liye pehle hi <b>₹${data.existing.amount}</b> jama kar diya hai! (Receipt: ${data.existing.receiptNo}, Paid by: ${data.existing.paidBy})`;
         } else {
           warnBox.style.display = "none";
         }
