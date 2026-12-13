@@ -26,24 +26,24 @@
       flex-wrap: nowrap;
       justify-content: space-between;
       align-items: center;
-      gap: 4px;
+      gap: 3px;
       margin-bottom: 12px;
       width: 100%;
     }
     .btn-mode {
       flex: 1;
       background: #1a237e; color: #fff; border: none;
-      padding: 8px 2px; border-radius: 16px;
-      font-size: 11px; font-weight: 700; cursor: pointer;
+      padding: 8px 1px; border-radius: 14px;
+      font-size: 10.5px; font-weight: 700; cursor: pointer;
       white-space: nowrap;
       text-align: center;
     }
     .btn-mode.active-admin { background: #2e7d32; }
     .btn-chanda { background: #e65100; }
+    .btn-add { background: #1565c0; display: none; }
     .btn-lookup { background: #00695c; display: none; }
     .btn-report { background: #6a1b9a; display: none; }
 
-    /* Offline Sync Bar */
     .sync-bar {
       display: none;
       background: #fff3e0;
@@ -71,7 +71,6 @@
     .sub-title { font-size: 13px; font-weight: 600; color: #666; }
     .divider { border: 0; border-top: 1px solid #edf0f5; margin: 12px 0; }
 
-    /* Mode Switcher Pill */
     .mode-switch-row {
       display: flex; background: #eceff1; padding: 4px; border-radius: 12px; gap: 4px;
     }
@@ -87,7 +86,6 @@
       background: #2e7d32; color: #fff; box-shadow: 0 2px 6px rgba(0,0,0,0.12);
     }
 
-    /* Scanner & Attendance Status */
     #scannerSection { display: none; margin-top: 10px; }
     #reader { width: 100%; border-radius: 12px; overflow: hidden; border: 2px solid #1a237e; }
     .scan-status {
@@ -104,8 +102,7 @@
       padding: 6px 14px; border-radius: 16px; font-size: 12.5px; font-weight: 800; cursor: pointer;
     }
 
-    /* Form Controls */
-    #attendanceSection, #chandaSection, #lookupSection, #reportSection { display: none; text-align: left; }
+    #attendanceSection, #chandaSection, #addMemberSection, #lookupSection, #reportSection { display: none; text-align: left; }
     .form-group { margin-bottom: 12px; text-align: left; }
     .form-group label { display: block; font-size: 13px; font-weight: 700; color: #333; margin-bottom: 4px; }
     .form-control {
@@ -113,6 +110,9 @@
       border-radius: 10px; font-size: 14.5px; outline: none; background: #fff;
     }
     .form-control:focus { border-color: #1a237e; }
+    .form-grid-2 {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 8px;
+    }
     .search-row { display: flex; gap: 6px; }
     .btn-small {
       background: #1a237e; color: #fff; border: none; padding: 0 14px;
@@ -140,7 +140,6 @@
       margin: 10px 0; border-left: 4px solid #1a237e; display: none;
     }
 
-    /* Connected Family Tree Checklist Box */
     .family-chain-box {
       display: none;
       background: #f1f8e9;
@@ -186,7 +185,6 @@
       padding: 13px; border-radius: 12px; font-size: 16px; font-weight: 800; cursor: pointer;
     }
 
-    /* Report Cards & Circular Diagram */
     .report-box {
       background: #f8f9fa; border: 1.5px solid #e0e0e0; border-radius: 14px;
       padding: 14px; margin-bottom: 14px;
@@ -246,7 +244,6 @@
     }
     .drill-item:last-child { border-bottom: none; }
 
-    /* Digital Receipt Card */
     .receipt-box {
       display: none; background: #f9fbe7; border: 2px dashed #558b2f;
       border-radius: 14px; padding: 16px; text-align: center; margin-top: 10px;
@@ -274,7 +271,6 @@
       border-radius: 22px; font-size: 13.5px; font-weight: 700; cursor: pointer; width: 100%;
     }
 
-    /* ID Card Styles */
     .photo-container {
       margin: 6px auto 12px; width: 100px; height: 100px;
       border-radius: 50%; padding: 3px; border: 3px solid #1a237e;
@@ -310,12 +306,12 @@
     <div class="top-bar">
       <button class="btn-mode" id="scanToggleBtn" onclick="openAttendanceOrScan()">📋 Attend</button>
       <button class="btn-mode btn-chanda" id="chandaModeBtn" onclick="openChandaMode()">💰 Donation</button>
-      <button class="btn-mode btn-lookup" id="lookupModeBtn" onclick="openLookupMode()">🪪 ID Card</button>
+      <button class="btn-mode btn-add" id="addMemberModeBtn" onclick="openAddMemberMode()">➕ Add</button>
+      <button class="btn-mode btn-lookup" id="lookupModeBtn" onclick="openLookupMode()">🪪 Card</button>
       <button class="btn-mode btn-report" id="reportModeBtn" onclick="openReportMode()">📊 Report</button>
       <button class="btn-mode" id="adminBtn" onclick="toggleAdmin()">🔒 Admin</button>
     </div>
 
-    <!-- OFFLINE PENDING SYNC BANNER -->
     <div class="sync-bar" id="offlineSyncBar">
       <span id="offlineCountText">📥 Offline Pending: 0</span>
       <button type="button" class="btn-sync-now" id="syncNowBtn" onclick="syncOfflineQueue()">🔄 Sync Now</button>
@@ -325,7 +321,7 @@
     <div class="sub-title" id="pageSubTitle">Digital Membership Verification</div>
     <hr class="divider">
 
-    <!-- ADMIN ATTENDANCE SECTION (MANUAL SEARCH + QR SCAN) -->
+    <!-- ADMIN ATTENDANCE SECTION -->
     <div id="attendanceSection">
       <div class="form-group">
         <label>1. Select Program / Event (Attendance):</label>
@@ -351,6 +347,95 @@
       <div id="reader"></div>
       <div id="scanResultBox" class="scan-status">Point camera at Member QR Code</div>
       <button class="btn-mode" style="margin-top:10px; padding:8px 18px; background:#555;" onclick="stopScanner()">✖ Close Camera</button>
+    </div>
+
+    <!-- ADD NEW MEMBER / PASTOR SECTION -->
+    <div id="addMemberSection">
+      <div class="form-group">
+        <label>1. Record Type (Sheet):</label>
+        <div class="mode-switch-row">
+          <button type="button" class="btn-pill active" id="btnAddRoleMember" onclick="setAddMemberRole('member')">👤 Member</button>
+          <button type="button" class="btn-pill" id="btnAddRolePastor" onclick="setAddMemberRole('pastor')">✝️ Pastor</button>
+        </div>
+      </div>
+
+      <div class="form-grid-2">
+        <div class="form-group">
+          <label>2. Branch *</label>
+          <select id="newMemberBranchSelect" class="form-control" onchange="handleNewBranchChange()">
+            <option value="">Loading...</option>
+          </select>
+          <input type="text" id="newMemberBranchCustom" class="form-control" style="display:none; margin-top:6px;" placeholder="Type new branch..." oninput="refreshSuggestedMemberId()">
+        </div>
+
+        <div class="form-group">
+          <label>3. Member ID *</label>
+          <input type="text" id="newMemberId" class="form-control" placeholder="e.g. ELLC-JAR-509" style="font-weight:700; color:#1a237e;">
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label>4. Full Name *</label>
+        <input type="text" id="newMemberName" class="form-control" placeholder="Enter full name...">
+      </div>
+
+      <div class="form-grid-2">
+        <div class="form-group">
+          <label>5. Care of (Father / Husband)</label>
+          <input type="text" id="newMemberCareOf" class="form-control" placeholder="Father or Husband name...">
+        </div>
+
+        <div class="form-group">
+          <label>6. Designation</label>
+          <input type="text" id="newMemberDesig" class="form-control" value="MEMBER">
+        </div>
+      </div>
+
+      <div class="form-grid-2">
+        <div class="form-group">
+          <label>7. Gender</label>
+          <select id="newMemberGender" class="form-control">
+            <option value="Male">Male</option>
+            <option value="Female">Female</option>
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label>8. Date of Birth</label>
+          <input type="text" id="newMemberDob" class="form-control" placeholder="DD/MM/YYYY">
+        </div>
+      </div>
+
+      <div class="form-grid-2">
+        <div class="form-group">
+          <label>9. Mobile Number</label>
+          <input type="tel" id="newMemberMobile" class="form-control" placeholder="10-digit mobile...">
+        </div>
+
+        <div class="form-group">
+          <label>10. Aadhaar / UID</label>
+          <input type="text" id="newMemberUid" class="form-control" placeholder="12-digit UID...">
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label>11. Address</label>
+        <input type="text" id="newMemberAddress" class="form-control" placeholder="Village / Post / District...">
+      </div>
+
+      <div class="form-grid-2">
+        <div class="form-group">
+          <label>12. Valid Upto</label>
+          <input type="text" id="newMemberValid" class="form-control" placeholder="DD/MM/YYYY">
+        </div>
+
+        <div class="form-group">
+          <label>13. Photo Link (Optional)</label>
+          <input type="text" id="newMemberPhoto" class="form-control" placeholder="Google Drive URL...">
+        </div>
+      </div>
+
+      <button type="button" class="btn-submit" style="background:#1565c0;" id="saveNewMemberBtn" onclick="submitNewMember()">✅ Save Member & View ID Card</button>
     </div>
 
     <!-- ADMIN FULL ID LOOKUP SECTION -->
@@ -407,13 +492,11 @@
         <div id="searchResultsBox" class="search-results"></div>
       </div>
 
-      <!-- Selected Primary Member Details -->
       <div id="selectedMemberBox" class="selected-member-box">
         <div style="font-weight:800; font-size:16px; color:#1a237e;" id="selName"></div>
         <div style="font-size:13px; color:#444;" id="selDetails"></div>
       </div>
 
-      <!-- CONNECTED FAMILY TREE CHECKLIST (Father -> Son -> Daughter-in-law) -->
       <div id="familyChainBox" class="family-chain-box">
         <div class="family-chain-header" onclick="toggleFamilyDropdown()">
           <span id="familyChainSummaryTitle">👨‍👩‍👧‍👦 Connected Family Members (0 Selected)</span>
@@ -424,7 +507,6 @@
             <div style="font-size:12px; color:#555;">⏳ Finding connected family members...</div>
           </div>
 
-          <!-- Optional Manual Add to Family -->
           <div style="margin-top:8px; padding-top:8px; border-top:1px dashed #c5e1a5;">
             <div style="font-size:11.5px; font-weight:700; color:#33691e; margin-bottom:4px;">➕ Add any missing family member:</div>
             <div class="search-row">
@@ -436,10 +518,8 @@
         </div>
       </div>
 
-      <!-- Duplicate Warning -->
       <div id="dupWarningBox" class="dup-warning"></div>
 
-      <!-- Amount & Payment Form -->
       <div id="paymentFields" style="display:none;">
         <div class="form-group">
           <label>3. Donation Amount (₹):</label>
@@ -462,7 +542,6 @@
         <button class="btn-submit" id="saveChandaBtn" onclick="submitContribution()">✅ Save Donation & Generate Receipt</button>
       </div>
 
-      <!-- Digital Receipt Display -->
       <div id="receiptBox" class="receipt-box">
         <div style="font-size:11px; font-weight:800; color:#1a237e; text-transform:uppercase; margin-bottom:4px;">
           ALL INDIA ETERNAL LIVING LIGHT CHURCH FOUNDATION
@@ -488,7 +567,6 @@
       </div>
     </div>
 
-    <!-- LOADING / MESSAGE -->
     <div id="messageBox" class="loader">Scan a QR code or select an option above.</div>
 
     <!-- MEMBER ID CARD SECTION -->
@@ -526,17 +604,19 @@
     let lastScannedId = "";
     let lastScanTime = 0;
     let selectedMemberForChanda = null;
-    let connectedFamilyList = []; // Array of { memberId, name, careOf, branch, checked, isPrimary }
+    let connectedFamilyList = [];
     let lastReceiptData = null;
     let cachedPrograms = ["Sunday Service"];
+    let cachedBranches = [];
     let isSyncingQueue = false;
     let currentReportData = null;
     let contributionChartInstance = null;
     let attendanceChartInstance = null;
     let currentContribDrillType = "paid";
     let currentAttDrillType = "present";
-    let contribEntryMode = "family"; // 'family' or 'individual'
-    let reportViewMode = "family";   // 'family' or 'individual'
+    let contribEntryMode = "family";
+    let reportViewMode = "family";
+    let addMemberRole = "member";
 
     function setContribEntryMode(mode) {
       contribEntryMode = mode;
@@ -558,7 +638,6 @@
       refreshContributionReportUI();
     }
 
-    // --- OFFLINE QUEUE & AUTO-SYNC SYSTEM ---
     function getOfflineQueue() {
       try {
         return JSON.parse(localStorage.getItem(OFFLINE_QUEUE_KEY) || "[]");
@@ -643,7 +722,6 @@
       syncOfflineQueue();
     });
 
-    // --- PROGRAM DROPDOWN & SYNC LOGIC ---
     function populateProgramDropdowns(programsList, selectedVal) {
       if (programsList && programsList.length > 0) {
         cachedPrograms = programsList;
@@ -721,18 +799,21 @@
       const pin = localStorage.getItem("church_admin_pin");
       const btn = document.getElementById("adminBtn");
       const scanBtn = document.getElementById("scanToggleBtn");
+      const addBtn = document.getElementById("addMemberModeBtn");
       const lookupBtn = document.getElementById("lookupModeBtn");
       const reportBtn = document.getElementById("reportModeBtn");
       if (pin) {
         btn.innerText = "🔓 Admin";
         btn.classList.add("active-admin");
         scanBtn.innerText = "📋 Attend";
+        addBtn.style.display = "block";
         lookupBtn.style.display = "block";
         reportBtn.style.display = "block";
       } else {
         btn.innerText = "🔒 Admin";
         btn.classList.remove("active-admin");
         scanBtn.innerText = "📷 Scan";
+        addBtn.style.display = "none";
         lookupBtn.style.display = "none";
         reportBtn.style.display = "none";
       }
@@ -773,6 +854,7 @@
       document.getElementById("attendanceSection").style.display = "none";
       document.getElementById("scannerSection").style.display = "none";
       document.getElementById("chandaSection").style.display = "none";
+      document.getElementById("addMemberSection").style.display = "none";
       document.getElementById("lookupSection").style.display = "none";
       document.getElementById("reportSection").style.display = "none";
       document.getElementById("cardSection").style.display = "none";
@@ -805,7 +887,149 @@
       return decodedText.trim();
     }
 
-    // --- ATTENDANCE MODE (MANUAL SEARCH OR QR SCAN) ---
+    // --- ADD NEW MEMBER / PASTOR MODE ---
+    async function openAddMemberMode() {
+      if (!ensureAdmin()) return;
+      if (isScanning) await stopScanner();
+      hideAllSections();
+      document.getElementById("addMemberSection").style.display = "block";
+      document.getElementById("pageSubTitle").innerText = "Register New Member / Pastor";
+      await loadBranchesAndSuggestId();
+    }
+
+    function setAddMemberRole(role) {
+      addMemberRole = role;
+      document.getElementById("btnAddRoleMember").classList.toggle("active", role === "member");
+      document.getElementById("btnAddRolePastor").classList.toggle("active", role === "pastor");
+      document.getElementById("newMemberDesig").value = role === "pastor" ? "PASTOR" : "MEMBER";
+      refreshSuggestedMemberId();
+    }
+
+    function getActiveNewBranchName() {
+      const sel = document.getElementById("newMemberBranchSelect");
+      if (!sel || !sel.value) return "";
+      if (sel.value === "__NEW_BRANCH__") {
+        return document.getElementById("newMemberBranchCustom").value.trim();
+      }
+      return sel.value;
+    }
+
+    function handleNewBranchChange() {
+      const sel = document.getElementById("newMemberBranchSelect");
+      const customInp = document.getElementById("newMemberBranchCustom");
+      if (sel.value === "__NEW_BRANCH__") {
+        customInp.style.display = "block";
+        customInp.focus();
+      } else {
+        customInp.style.display = "none";
+      }
+      refreshSuggestedMemberId();
+    }
+
+    async function loadBranchesAndSuggestId() {
+      const pin = localStorage.getItem("church_admin_pin");
+      const bSel = document.getElementById("newMemberBranchSelect");
+      try {
+        const res = await fetch(`${SCRIPT_URL}?action=get_next_id&branch=&role=${encodeURIComponent(addMemberRole)}&pin=${encodeURIComponent(pin)}`);
+        const data = await res.json();
+        if (data.status === "ok") {
+          cachedBranches = data.branches || [];
+          const opts = cachedBranches.map(b => `<option value="${b}">${b}</option>`).join("")
+            + `<option value="__NEW_BRANCH__">+ Add New Branch...</option>`;
+          bSel.innerHTML = opts;
+          if (cachedBranches.length > 0) {
+            bSel.value = cachedBranches[0];
+          }
+          await refreshSuggestedMemberId();
+        }
+      } catch (e) {
+        bSel.innerHTML = `<option value="__NEW_BRANCH__">+ Type Branch Name...</option>`;
+        document.getElementById("newMemberBranchCustom").style.display = "block";
+      }
+    }
+
+    async function refreshSuggestedMemberId() {
+      const pin = localStorage.getItem("church_admin_pin");
+      const branch = getActiveNewBranchName();
+      try {
+        const res = await fetch(`${SCRIPT_URL}?action=get_next_id&branch=${encodeURIComponent(branch)}&role=${encodeURIComponent(addMemberRole)}&pin=${encodeURIComponent(pin)}`);
+        const data = await res.json();
+        if (data.status === "ok" && data.suggestedId) {
+          document.getElementById("newMemberId").value = data.suggestedId;
+        }
+      } catch (e) {}
+    }
+
+    async function submitNewMember() {
+      const pin = localStorage.getItem("church_admin_pin");
+      const memberId = document.getElementById("newMemberId").value.trim().toUpperCase();
+      const name = document.getElementById("newMemberName").value.trim();
+      const branch = getActiveNewBranchName();
+      const careOf = document.getElementById("newMemberCareOf").value.trim();
+      const designation = document.getElementById("newMemberDesig").value.trim();
+      const gender = document.getElementById("newMemberGender").value;
+      const dob = document.getElementById("newMemberDob").value.trim();
+      const mobile = document.getElementById("newMemberMobile").value.trim();
+      const uid = document.getElementById("newMemberUid").value.trim();
+      const address = document.getElementById("newMemberAddress").value.trim();
+      const validUpto = document.getElementById("newMemberValid").value.trim();
+      const photoUrl = document.getElementById("newMemberPhoto").value.trim();
+
+      if (!memberId || !name || !branch) {
+        alert("Branch, Member ID, aur Full Name bharna zaroori hai!");
+        return;
+      }
+
+      const btn = document.getElementById("saveNewMemberBtn");
+      btn.disabled = true;
+      btn.innerText = "⏳ Saving to Sheet...";
+
+      const url = `${SCRIPT_URL}?action=add_member&pin=${encodeURIComponent(pin)}`
+        + `&role=${encodeURIComponent(addMemberRole)}`
+        + `&memberId=${encodeURIComponent(memberId)}`
+        + `&name=${encodeURIComponent(name)}`
+        + `&careOf=${encodeURIComponent(careOf)}`
+        + `&designation=${encodeURIComponent(designation)}`
+        + `&gender=${encodeURIComponent(gender)}`
+        + `&dob=${encodeURIComponent(dob)}`
+        + `&uid=${encodeURIComponent(uid)}`
+        + `&branch=${encodeURIComponent(branch)}`
+        + `&mobile=${encodeURIComponent(mobile)}`
+        + `&address=${encodeURIComponent(address)}`
+        + `&validUpto=${encodeURIComponent(validUpto)}`
+        + `&photoUrl=${encodeURIComponent(photoUrl)}`;
+
+      try {
+        const res = await fetch(url);
+        const data = await res.json();
+
+        if (data.status === "added" && data.member) {
+          playBeep("success");
+          document.getElementById("newMemberName").value = "";
+          document.getElementById("newMemberCareOf").value = "";
+          document.getElementById("newMemberDob").value = "";
+          document.getElementById("newMemberMobile").value = "";
+          document.getElementById("newMemberUid").value = "";
+          document.getElementById("newMemberAddress").value = "";
+          document.getElementById("newMemberPhoto").value = "";
+
+          alert(`✅ ${data.member.name} (${data.member.memberId}) successfully add ho gaye!`);
+          renderMemberCard(data.member);
+        } else if (data.status === "duplicate_id") {
+          playBeep("warn");
+          alert("⚠️ " + data.message);
+        } else {
+          alert("❌ Error: " + (data.message || "Could not save member."));
+        }
+      } catch (e) {
+        alert("⚠️ Network Error! Internet connection check karein.");
+      }
+
+      btn.disabled = false;
+      btn.innerText = "✅ Save Member & View ID Card";
+    }
+
+    // --- ATTENDANCE MODE ---
     async function openAttendanceOrScan() {
       const pin = localStorage.getItem("church_admin_pin");
       if (pin) {
@@ -1057,7 +1281,7 @@
       renderMemberCard(memberObj);
     }
 
-    // --- LIVE ADMIN REPORT & INTERACTIVE CIRCULAR CHARTS ---
+    // --- LIVE ADMIN REPORT & CHARTS ---
     async function openReportMode() {
       if (!ensureAdmin()) return;
       if (isScanning) await stopScanner();
@@ -1095,7 +1319,6 @@
             : "<div style='color:#888; font-size:12px;'>No donation recorded yet.</div>";
 
           box.innerHTML = `
-            <!-- ATTENDANCE SUMMARY & CIRCULAR CHART -->
             <div class="report-box">
               <div class="report-heading">📋 Attendance Status & Chart (${r.program})</div>
               <div class="stat-grid">
@@ -1134,7 +1357,6 @@
               </div>
             </div>
 
-            <!-- DONATION SUMMARY & CIRCULAR CHART -->
             <div class="report-box" style="background:#f9fbe7; border-color:#c5e1a5;">
               <div class="report-heading" style="color:#2e7d32;">💰 Donation Status & Chart (${r.program})</div>
 
@@ -1224,7 +1446,6 @@
       }
     }
 
-    // --- ATTENDANCE CIRCULAR DIAGRAM & DRILLDOWN ---
     function renderAttendanceChart(presentCount, absentCount) {
       const ctx = document.getElementById("attendancePieChart");
       if (!ctx) return;
@@ -1382,7 +1603,6 @@
       }
     }
 
-    // --- DONATION CIRCULAR DIAGRAM & DRILLDOWN ---
     function renderContributionChart(paidVal, unpaidVal, greenLbl, redLbl) {
       const ctx = document.getElementById("contributionPieChart");
       if (!ctx) return;
@@ -1772,7 +1992,6 @@
       const pin = localStorage.getItem("church_admin_pin");
       const familyBox = document.getElementById("familyChainBox");
 
-      // Load 2-Level Connected Family Tree in Family-wise Mode
       if (contribEntryMode === "family") {
         familyBox.style.display = "block";
         document.getElementById("familyListBody").style.display = "block";
@@ -1817,7 +2036,6 @@
         }];
       }
 
-      // Duplicate check
       const warnBox = document.getElementById("dupWarningBox");
       warnBox.style.display = "block";
       warnBox.innerText = "⏳ Checking previous donations...";
@@ -1905,7 +2123,6 @@
         return;
       }
 
-      // Gather checked family IDs & names
       let selectedFamily = connectedFamilyList.filter(m => m.checked);
       if (selectedFamily.length === 0) {
         selectedFamily = [{
