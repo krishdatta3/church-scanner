@@ -139,6 +139,43 @@
       background: #e8eaf6; padding: 12px; border-radius: 12px;
       margin: 10px 0; border-left: 4px solid #1a237e; display: none;
     }
+
+    /* Connected Family Tree Checklist Box */
+    .family-chain-box {
+      display: none;
+      background: #f1f8e9;
+      border: 1.5px solid #aed581;
+      border-radius: 12px;
+      padding: 10px 12px;
+      margin-bottom: 12px;
+    }
+    .family-chain-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 13px;
+      font-weight: 800;
+      color: #2e7d32;
+      cursor: pointer;
+    }
+    .family-list-body {
+      margin-top: 8px;
+      border-top: 1px dashed #c5e1a5;
+      padding-top: 6px;
+    }
+    .family-member-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 4px;
+      border-bottom: 1px solid #e6ee9c;
+      font-size: 13px;
+    }
+    .family-member-row:last-child { border-bottom: none; }
+    .family-member-row input[type="checkbox"] {
+      width: 18px; height: 18px; accent-color: #2e7d32; cursor: pointer;
+    }
+
     .dup-warning {
       background: #fff3e0; color: #e65100; border: 1px solid #ffcc80;
       padding: 10px; border-radius: 10px; font-size: 13px; font-weight: 700;
@@ -370,10 +407,33 @@
         <div id="searchResultsBox" class="search-results"></div>
       </div>
 
-      <!-- Selected Member Details -->
+      <!-- Selected Primary Member Details -->
       <div id="selectedMemberBox" class="selected-member-box">
         <div style="font-weight:800; font-size:16px; color:#1a237e;" id="selName"></div>
         <div style="font-size:13px; color:#444;" id="selDetails"></div>
+      </div>
+
+      <!-- CONNECTED FAMILY TREE CHECKLIST (Father -> Son -> Daughter-in-law) -->
+      <div id="familyChainBox" class="family-chain-box">
+        <div class="family-chain-header" onclick="toggleFamilyDropdown()">
+          <span id="familyChainSummaryTitle">👨‍👩‍👧‍👦 Connected Family Members (0 Selected)</span>
+          <span id="familyToggleArrow">▼</span>
+        </div>
+        <div id="familyListBody" class="family-list-body">
+          <div id="familyCheckboxesContainer">
+            <div style="font-size:12px; color:#555;">⏳ Finding connected family members...</div>
+          </div>
+
+          <!-- Optional Manual Add to Family -->
+          <div style="margin-top:8px; padding-top:8px; border-top:1px dashed #c5e1a5;">
+            <div style="font-size:11.5px; font-weight:700; color:#33691e; margin-bottom:4px;">➕ Add any missing family member:</div>
+            <div class="search-row">
+              <input type="text" id="extraFamilySearchInput" class="form-control" style="padding:6px 10px; font-size:13px;" placeholder="Search name/ID to add..." onkeyup="handleExtraFamilyKey(event)">
+              <button type="button" class="btn-small" style="background:#2e7d32; font-size:12px;" onclick="searchExtraFamilyMember()">+</button>
+            </div>
+            <div id="extraFamilyResultsBox" class="search-results" style="max-height:150px;"></div>
+          </div>
+        </div>
       </div>
 
       <!-- Duplicate Warning -->
@@ -414,6 +474,7 @@
           <tr><td><b>Program:</b></td><td id="recProgram"></td></tr>
           <tr><td><b>Member:</b></td><td id="recMember"></td></tr>
           <tr><td><b>Family (C/o):</b></td><td id="recCareOf"></td></tr>
+          <tr id="recCoveredRow" style="display:none;"><td><b>Family Covered:</b></td><td id="recCoveredNames"></td></tr>
           <tr><td><b>Branch:</b></td><td id="recBranch"></td></tr>
           <tr><td><b>Mode:</b></td><td id="recMode"></td></tr>
         </table>
@@ -465,6 +526,7 @@
     let lastScannedId = "";
     let lastScanTime = 0;
     let selectedMemberForChanda = null;
+    let connectedFamilyList = []; // Array of { memberId, name, careOf, branch, checked, isPrimary }
     let lastReceiptData = null;
     let cachedPrograms = ["Sunday Service"];
     let isSyncingQueue = false;
@@ -1076,7 +1138,6 @@
             <div class="report-box" style="background:#f9fbe7; border-color:#c5e1a5;">
               <div class="report-heading" style="color:#2e7d32;">💰 Donation Status & Chart (${r.program})</div>
 
-              <!-- Family-wise vs Individual Toggle in Report -->
               <div class="mode-switch-row" style="margin-bottom:10px; background:#e6ee9c;">
                 <button type="button" class="btn-pill ${reportViewMode === 'family' ? 'active-green' : ''}" id="btnRepModeFamily" onclick="setReportViewMode('family')">👨‍👩‍👧‍👦 Family-wise</button>
                 <button type="button" class="btn-pill ${reportViewMode === 'individual' ? 'active-green' : ''}" id="btnRepModeIndiv" onclick="setReportViewMode('individual')">👤 Individual</button>
@@ -1409,6 +1470,7 @@
             <div style="text-align:left;">
               <b>${idx + 1}. ${item.name}</b> <span style="color:#1a237e;">(${item.memberId})</span><br>
               <small style="color:#555;">C/o: ${item.careOf} | ${item.branch}</small>
+              ${item.coveredIds ? `<br><small style="color:#2e7d32;"><b>Covered IDs:</b> ${item.coveredIds}</small>` : ""}
             </div>
             <div style="text-align:right; white-space:nowrap;">
               <b style="color:#2e7d32; font-size:13.5px;">₹${item.amount}</b><br>
@@ -1534,7 +1596,7 @@
       }
     }
 
-    // --- DONATION LOGIC ---
+    // --- DONATION & CONNECTED FAMILY TREE LOGIC ---
     async function openChandaMode() {
       if (!ensureAdmin()) return;
       if (isScanning) await stopScanner();
@@ -1588,6 +1650,113 @@
       }
     }
 
+    function toggleFamilyDropdown() {
+      const body = document.getElementById("familyListBody");
+      const arrow = document.getElementById("familyToggleArrow");
+      if (body.style.display === "none") {
+        body.style.display = "block";
+        arrow.innerText = "▲";
+      } else {
+        body.style.display = "none";
+        arrow.innerText = "▼";
+      }
+    }
+
+    function renderConnectedFamilyCheckboxes() {
+      const container = document.getElementById("familyCheckboxesContainer");
+      const titleEl = document.getElementById("familyChainSummaryTitle");
+      const selectedCount = connectedFamilyList.filter(m => m.checked).length;
+
+      titleEl.innerText = `👨‍👩‍👧‍👦 Family Members (${selectedCount} of ${connectedFamilyList.length} Selected)`;
+
+      if (connectedFamilyList.length === 0) {
+        container.innerHTML = "<div style='font-size:12px; color:#666;'>No other linked members found.</div>";
+        return;
+      }
+
+      container.innerHTML = connectedFamilyList.map((m, idx) => `
+        <label class="family-member-row">
+          <input type="checkbox" ${m.checked ? "checked" : ""} onchange="toggleFamilyMemberCheck(${idx}, this.checked)">
+          <div style="flex:1; text-align:left;">
+            <b>${m.name}</b> <span style="color:#1a237e; font-size:11.5px;">(${m.memberId})</span>
+            ${m.isPrimary ? '<span style="background:#1a237e; color:#fff; font-size:10px; padding:1px 6px; border-radius:8px; margin-left:4px;">Primary</span>' : ''}
+            <br><small style="color:#555;">C/o: ${m.careOf} | ${m.branch}</small>
+          </div>
+        </label>
+      `).join("");
+    }
+
+    function toggleFamilyMemberCheck(idx, isChecked) {
+      if (connectedFamilyList[idx]) {
+        connectedFamilyList[idx].checked = isChecked;
+        renderConnectedFamilyCheckboxes();
+      }
+    }
+
+    let extraFamTimer = null;
+    function handleExtraFamilyKey(e) {
+      clearTimeout(extraFamTimer);
+      if (e.key === "Enter") {
+        searchExtraFamilyMember();
+      } else {
+        extraFamTimer = setTimeout(searchExtraFamilyMember, 450);
+      }
+    }
+
+    async function searchExtraFamilyMember() {
+      const q = document.getElementById("extraFamilySearchInput").value.trim();
+      const box = document.getElementById("extraFamilyResultsBox");
+      if (q.length < 2) {
+        box.style.display = "none";
+        return;
+      }
+      box.style.display = "block";
+      box.innerHTML = "<div style='padding:8px; font-size:12px; color:#666;'>⏳ Searching...</div>";
+
+      const pin = localStorage.getItem("church_admin_pin");
+      try {
+        const res = await fetch(`${SCRIPT_URL}?action=search&query=${encodeURIComponent(q)}&pin=${encodeURIComponent(pin)}`);
+        const data = await res.json();
+
+        if (data.status === "ok" && data.results.length > 0) {
+          box.innerHTML = data.results.map(m => `
+            <div class="search-item" style="padding:7px 8px; font-size:12.5px;" onclick='addMemberToFamilyList(${JSON.stringify(m).replace(/'/g, "'")})'>
+              <div>
+                <b>${m.name}</b> (${m.memberId})<br>
+                <small>C/o: ${m.careOf} | ${m.branch}</small>
+              </div>
+              <button type="button" class="btn-present-mini" style="font-size:11px; padding:4px 8px;">+ Add</button>
+            </div>
+          `).join("");
+        } else {
+          box.innerHTML = "<div style='padding:8px; font-size:12px; color:#c62828;'>Not found.</div>";
+        }
+      } catch (e) {
+        box.innerHTML = "<div style='padding:8px; font-size:12px; color:#c62828;'>Network Error.</div>";
+      }
+    }
+
+    function addMemberToFamilyList(m) {
+      const exists = connectedFamilyList.some(item => item.memberId.toLowerCase() === m.memberId.toLowerCase());
+      if (!exists) {
+        connectedFamilyList.push({
+          memberId: m.memberId,
+          name: m.name,
+          careOf: m.careOf,
+          branch: m.branch,
+          checked: true,
+          isPrimary: false
+        });
+      } else {
+        connectedFamilyList.forEach(item => {
+          if (item.memberId.toLowerCase() === m.memberId.toLowerCase()) item.checked = true;
+        });
+      }
+      document.getElementById("extraFamilySearchInput").value = "";
+      document.getElementById("extraFamilyResultsBox").style.display = "none";
+      renderConnectedFamilyCheckboxes();
+    }
+
     async function selectMemberForContribution(member) {
       selectedMemberForChanda = member;
       document.getElementById("searchResultsBox").style.display = "none";
@@ -1600,12 +1769,60 @@
 
       document.getElementById("paymentFields").style.display = "block";
 
+      const pin = localStorage.getItem("church_admin_pin");
+      const familyBox = document.getElementById("familyChainBox");
+
+      // Load 2-Level Connected Family Tree in Family-wise Mode
+      if (contribEntryMode === "family") {
+        familyBox.style.display = "block";
+        document.getElementById("familyListBody").style.display = "block";
+        document.getElementById("familyToggleArrow").innerText = "▲";
+        document.getElementById("familyChainSummaryTitle").innerText = "👨‍👩‍👧‍👦 Finding linked family members...";
+        document.getElementById("familyCheckboxesContainer").innerHTML = "<div style='font-size:12px; color:#555;'>⏳ Scanning Father -> Son -> Daughter-in-law links...</div>";
+
+        connectedFamilyList = [{
+          memberId: member.memberId,
+          name: member.name,
+          careOf: member.careOf,
+          branch: member.branch,
+          checked: true,
+          isPrimary: true
+        }];
+
+        try {
+          const famUrl = `${SCRIPT_URL}?action=get_family_chain&memberId=${encodeURIComponent(member.memberId)}&name=${encodeURIComponent(member.name)}&careOf=${encodeURIComponent(member.careOf)}&branch=${encodeURIComponent(member.branch)}&pin=${encodeURIComponent(pin)}`;
+          const famRes = await fetch(famUrl);
+          const famData = await famRes.json();
+          if (famData.status === "ok" && famData.family && famData.family.length > 0) {
+            connectedFamilyList = famData.family.map(f => ({
+              memberId: f.memberId,
+              name: f.name,
+              careOf: f.careOf,
+              branch: f.branch,
+              checked: true,
+              isPrimary: f.isPrimary
+            }));
+          }
+        } catch (e) {}
+        renderConnectedFamilyCheckboxes();
+      } else {
+        familyBox.style.display = "none";
+        connectedFamilyList = [{
+          memberId: member.memberId,
+          name: member.name,
+          careOf: member.careOf,
+          branch: member.branch,
+          checked: true,
+          isPrimary: true
+        }];
+      }
+
+      // Duplicate check
       const warnBox = document.getElementById("dupWarningBox");
       warnBox.style.display = "block";
       warnBox.innerText = "⏳ Checking previous donations...";
 
       const program = getActiveProgramName();
-      const pin = localStorage.getItem("church_admin_pin");
       const url = `${SCRIPT_URL}?action=check_chanda&program=${encodeURIComponent(program)}&memberId=${encodeURIComponent(member.memberId)}&careOf=${encodeURIComponent(member.careOf)}&branch=${encodeURIComponent(member.branch)}&contribMode=${encodeURIComponent(contribEntryMode)}&pin=${encodeURIComponent(pin)}`;
 
       try {
@@ -1633,6 +1850,7 @@
     function displayGeneratedReceipt(r, isOfflineSaved) {
       document.getElementById("paymentFields").style.display = "none";
       document.getElementById("selectedMemberBox").style.display = "none";
+      document.getElementById("familyChainBox").style.display = "none";
       document.getElementById("dupWarningBox").style.display = "none";
 
       const titleEl = document.getElementById("recHeaderTitle");
@@ -1651,6 +1869,14 @@
       document.getElementById("recCareOf").innerText = r.careOf;
       document.getElementById("recBranch").innerText = r.branch;
       document.getElementById("recMode").innerText = r.mode;
+
+      const covRow = document.getElementById("recCoveredRow");
+      if (r.coveredNamesList && r.coveredNamesList.length > 1) {
+        covRow.style.display = "table-row";
+        document.getElementById("recCoveredNames").innerText = r.coveredNamesList.join(", ");
+      } else {
+        covRow.style.display = "none";
+      }
 
       const cleanPhone = getCleanIndianPhone(r.mobile);
       const directBtn = document.getElementById("directWaBtn");
@@ -1679,6 +1905,17 @@
         return;
       }
 
+      // Gather checked family IDs & names
+      let selectedFamily = connectedFamilyList.filter(m => m.checked);
+      if (selectedFamily.length === 0) {
+        selectedFamily = [{
+          memberId: selectedMemberForChanda.memberId,
+          name: selectedMemberForChanda.name
+        }];
+      }
+      const coveredIdsStr = selectedFamily.map(m => m.memberId).join(", ");
+      const coveredNamesArr = selectedFamily.map(m => m.name);
+
       const btn = document.getElementById("saveChandaBtn");
       btn.disabled = true;
       btn.innerText = "⏳ Saving Receipt...";
@@ -1692,7 +1929,8 @@
         + `&branch=${encodeURIComponent(selectedMemberForChanda.branch)}`
         + `&amount=${encodeURIComponent(amount)}`
         + `&mode=${encodeURIComponent(mode)}`
-        + `&remarks=${encodeURIComponent(remarks)}`;
+        + `&remarks=${encodeURIComponent(remarks)}`
+        + `&coveredIds=${encodeURIComponent(coveredIdsStr)}`;
 
       try {
         const res = await fetch(url);
@@ -1702,6 +1940,7 @@
           playBeep("success");
           const r = data.receipt;
           r.mobile = selectedMemberForChanda.mobile || "";
+          r.coveredNamesList = coveredNamesArr;
           lastReceiptData = r;
 
           if (!cachedPrograms.includes(r.program)) {
@@ -1731,7 +1970,8 @@
           branch: selectedMemberForChanda.branch,
           amount: amount,
           mode: mode,
-          mobile: selectedMemberForChanda.mobile || ""
+          mobile: selectedMemberForChanda.mobile || "",
+          coveredNamesList: coveredNamesArr
         };
         lastReceiptData = offlineReceipt;
         displayGeneratedReceipt(offlineReceipt, true);
@@ -1750,6 +1990,10 @@
       const branch = document.getElementById("recBranch").innerText;
       const mode = document.getElementById("recMode").innerText;
 
+      const covLine = (lastReceiptData && lastReceiptData.coveredNamesList && lastReceiptData.coveredNamesList.length > 1)
+        ? `*Family Covered:* ${lastReceiptData.coveredNamesList.join(", ")}\n`
+        : "";
+
       const msg = `*ALL INDIA ETERNAL LIVING LIGHT CHURCH FOUNDATION*\n`
         + `✅ *DONATION RECEIPT*\n`
         + `----------------------------------\n`
@@ -1758,6 +2002,7 @@
         + `*Program:* ${program}\n`
         + `*Member:* ${member}\n`
         + `*Family (C/o):* ${careOf}\n`
+        + covLine
         + `*Branch:* ${branch}\n`
         + `*Mode:* ${mode}\n`
         + `----------------------------------\n`
@@ -1819,11 +2064,15 @@
 
     function resetChandaForm() {
       selectedMemberForChanda = null;
+      connectedFamilyList = [];
       lastReceiptData = null;
       document.getElementById("memberSearchInput").value = "";
+      document.getElementById("extraFamilySearchInput").value = "";
+      document.getElementById("extraFamilyResultsBox").style.display = "none";
       document.getElementById("chandaRemarks").value = "";
       document.getElementById("receiptBox").style.display = "none";
       document.getElementById("selectedMemberBox").style.display = "none";
+      document.getElementById("familyChainBox").style.display = "none";
       document.getElementById("paymentFields").style.display = "none";
       document.getElementById("dupWarningBox").style.display = "none";
     }
