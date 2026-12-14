@@ -85,11 +85,11 @@
     .divider { border: 0; border-top: 1px solid #edf0f5; margin: 12px 0; }
 
     .mode-switch-row {
-      display: flex; background: #eceff1; padding: 4px; border-radius: 12px; gap: 3px;
+      display: flex; background: #eceff1; padding: 4px; border-radius: 12px; gap: 2px;
     }
     .btn-pill {
       flex: 1; padding: 8px 2px; border: none; border-radius: 9px;
-      font-size: 11px; font-weight: 700; cursor: pointer;
+      font-size: 10.5px; font-weight: 700; cursor: pointer;
       background: transparent; color: #555; white-space: nowrap;
     }
     .btn-pill.active {
@@ -103,6 +103,9 @@
     }
     .btn-pill.active-purple {
       background: #6a1b9a; color: #fff; box-shadow: 0 2px 6px rgba(0,0,0,0.12);
+    }
+    .btn-pill.active-dark {
+      background: #37474f; color: #fff; box-shadow: 0 2px 6px rgba(0,0,0,0.12);
     }
 
     #scannerSection { display: none; margin-top: 10px; }
@@ -159,7 +162,7 @@
       margin: 10px 0; border-left: 4px solid #1a237e; display: none;
     }
 
-    /* Access Control Staff Card */
+    /* Access & Security Cards */
     .access-user-card {
       background: #f8f9fa;
       border: 1.5px solid #cfd8dc;
@@ -171,10 +174,13 @@
       align-items: center;
       gap: 8px;
     }
-    .access-user-card.inactive-card {
-      opacity: 0.65;
+    .access-user-card.inactive-card, .access-user-card.blocked-card {
       background: #ffebee;
       border-color: #ef9a9a;
+    }
+    .access-user-card.unblocked-card {
+      background: #e8f5e9;
+      border-color: #a5d6a7;
     }
     .access-actions-col {
       display: flex;
@@ -403,7 +409,7 @@
       <button class="btn-mode" style="margin-top:10px; padding:8px 18px; background:#555;" onclick="stopScanner()">✖ Close Camera</button>
     </div>
 
-    <!-- ADMIN MANAGEMENT SECTION (ADD / EDIT / REMOVE / ACCESS PINS) -->
+    <!-- ADMIN MANAGEMENT SECTION (ADD / EDIT / REMOVE / ACCESS PINS / SECURITY) -->
     <div id="manageSection">
       <div class="form-group">
         <label>Select Admin Action:</label>
@@ -411,7 +417,8 @@
           <button type="button" class="btn-pill active" id="btnSubAdd" onclick="switchManageSubTab('add')">➕ Add</button>
           <button type="button" class="btn-pill" id="btnSubEdit" onclick="switchManageSubTab('edit')">✏️ Edit</button>
           <button type="button" class="btn-pill" id="btnSubRemove" onclick="switchManageSubTab('remove')">🗑️ Status</button>
-          <button type="button" class="btn-pill" id="btnSubAccess" onclick="switchManageSubTab('access')">🔐 Access</button>
+          <button type="button" class="btn-pill" id="btnSubAccess" onclick="switchManageSubTab('access')">🔐 PINs</button>
+          <button type="button" class="btn-pill" id="btnSubSecurity" onclick="switchManageSubTab('security')">🛡️ Block</button>
         </div>
       </div>
 
@@ -649,6 +656,23 @@
           <div style="padding:14px; text-align:center; color:#666; font-size:13px;">⏳ Loading staff access list...</div>
         </div>
       </div>
+
+      <!-- SUB-TAB 5: SECURITY LOGS & UNBLOCK DEVICE/IP -->
+      <div id="subManageSecurity" style="display:none;">
+        <div style="background:#eceff1; border:1.5px solid #b0bec5; border-radius:12px; padding:10px 12px; margin-bottom:12px; font-size:12.5px; color:#37474f;">
+          <b>🛡️ 3-Strike Auto-Block Protection:</b><br>
+          Jo bhi device ya IP <b>3 baar galat PIN</b> dalta hai, woh apne aap block ho jata hai. Agar kisi volunteer ya member ka phone galti se block hua hai, to neeche se <b>Unblock</b> karein.
+        </div>
+
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+          <b style="font-size:13.5px; color:#c62828;">Blocked & Suspicious Attempts:</b>
+          <button type="button" class="btn-small" style="padding:5px 10px; font-size:11.5px; background:#37474f;" onclick="loadSecurityLogsList()">🔄 Refresh</button>
+        </div>
+
+        <div id="securityLogsContainer">
+          <div style="padding:14px; text-align:center; color:#666; font-size:13px;">⏳ Loading security logs...</div>
+        </div>
+      </div>
     </div>
 
     <!-- ADMIN FULL ID LOOKUP SECTION -->
@@ -809,6 +833,7 @@
   <script>
     const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbydwL0z_vqimEBH0-rU0UHkHDgB5oAQKGIX4nPJO4tBG86NcR_0XhIwMz6QUoTNqGR0/exec";
     const OFFLINE_QUEUE_KEY = "church_offline_queue_v1";
+    const DEVICE_ID_KEY = "church_device_fingerprint_v1";
 
     let html5QrCode = null;
     let isScanning = false;
@@ -831,6 +856,43 @@
     let contribEntryMode = "family";
     let reportViewMode = "family";
     let addMemberRole = "member";
+    let cachedPublicIp = "Unknown";
+
+    // --- UNIQUE DEVICE ID & PUBLIC IP HELPER ---
+    function getOrCreateDeviceId() {
+      let devId = localStorage.getItem(DEVICE_ID_KEY);
+      if (!devId) {
+        const rand = Math.random().toString(36).substring(2, 8).toUpperCase();
+        const timePart = Date.now().toString(36).slice(-4).toUpperCase();
+        devId = "DEV-" + timePart + "-" + rand;
+        localStorage.setItem(DEVICE_ID_KEY, devId);
+      }
+      return devId;
+    }
+
+    function getDeviceSummary() {
+      const ua = navigator.userAgent || "";
+      if (/android/i.test(ua)) return "Android Phone";
+      if (/iPhone|iPad|iPod/i.test(ua)) return "iPhone / iPad";
+      if (/Windows/i.test(ua)) return "Windows PC";
+      if (/Mac/i.test(ua)) return "Mac";
+      return "Mobile / Web";
+    }
+
+    async function fetchPublicIpAddress() {
+      if (cachedPublicIp && cachedPublicIp !== "Unknown") return cachedPublicIp;
+      try {
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 2500);
+        const res = await fetch("https://api.ipify.org?format=json", { signal: controller.signal });
+        clearTimeout(timer);
+        const data = await res.json();
+        if (data && data.ip) {
+          cachedPublicIp = data.ip;
+        }
+      } catch (e) {}
+      return cachedPublicIp;
+    }
 
     // --- ROLE & AUTH HELPERS ---
     function getAuthSession() {
@@ -849,6 +911,17 @@
     function isAdminLoggedIn() {
       const s = getAuthSession();
       return (s.pin && s.role === "admin");
+    }
+
+    function forceLogoutLocal() {
+      localStorage.removeItem("church_staff_pin");
+      localStorage.removeItem("church_staff_role");
+      localStorage.removeItem("church_staff_name");
+      updateRoleUI();
+      hideAllSections();
+      document.getElementById("pageSubTitle").innerText = "Digital Membership Verification";
+      document.getElementById("messageBox").style.display = "block";
+      document.getElementById("messageBox").innerText = "Scan a QR code to verify membership.";
     }
 
     function updateRoleUI() {
@@ -902,14 +975,7 @@
       const session = getAuthSession();
       if (session.role === "admin" || session.role === "volunteer") {
         if (confirm(`Logout karein (${session.name} - ${session.role.toUpperCase()})?`)) {
-          localStorage.removeItem("church_staff_pin");
-          localStorage.removeItem("church_staff_role");
-          localStorage.removeItem("church_staff_name");
-          updateRoleUI();
-          hideAllSections();
-          document.getElementById("pageSubTitle").innerText = "Digital Membership Verification";
-          document.getElementById("messageBox").style.display = "block";
-          document.getElementById("messageBox").innerText = "Scan a QR code to verify membership.";
+          forceLogoutLocal();
         }
         return;
       }
@@ -921,19 +987,35 @@
       const authBtn = document.getElementById("authBtn");
       authBtn.innerText = "⏳...";
 
+      const deviceId = getOrCreateDeviceId();
+      const deviceInfo = getDeviceSummary();
+      const ipAddr = await fetchPublicIpAddress();
+
       try {
-        const res = await fetch(`${SCRIPT_URL}?action=verify_pin&pin=${encodeURIComponent(enteredPin)}`);
+        const url = `${SCRIPT_URL}?action=verify_pin&pin=${encodeURIComponent(enteredPin)}`
+          + `&deviceId=${encodeURIComponent(deviceId)}`
+          + `&ip=${encodeURIComponent(ipAddr)}`
+          + `&deviceInfo=${encodeURIComponent(deviceInfo)}`;
+
+        const res = await fetch(url);
         const data = await res.json();
+
         if (data.status === "ok" && (data.role === "admin" || data.role === "volunteer")) {
+          playBeep("success");
           localStorage.setItem("church_staff_pin", enteredPin);
           localStorage.setItem("church_staff_role", data.role);
           localStorage.setItem("church_staff_name", data.userName || "Staff");
           updateRoleUI();
           fetchProgramsFromServer();
           alert(`✅ Welcome ${data.userName} (${data.role.toUpperCase()})!`);
-        } else {
+        } else if (data.status === "blocked") {
+          playBeep("warn");
           updateRoleUI();
-          alert("❌ Galat ya Inactive PIN!");
+          alert("🚫 " + (data.message || "Device/IP Blocked!"));
+        } else {
+          playBeep("warn");
+          updateRoleUI();
+          alert("❌ " + (data.message || "Galat ya Inactive PIN!"));
         }
       } catch (e) {
         updateRoleUI();
@@ -1110,8 +1192,13 @@
       const s = getAuthSession();
       if (!s.pin) return;
       try {
-        const res = await fetch(`${SCRIPT_URL}?action=get_programs&pin=${encodeURIComponent(s.pin)}`);
+        const res = await fetch(`${SCRIPT_URL}?action=get_programs&pin=${encodeURIComponent(s.pin)}&deviceId=${encodeURIComponent(getOrCreateDeviceId())}&ip=${encodeURIComponent(cachedPublicIp)}`);
         const data = await res.json();
+        if (data.status === "blocked") {
+          alert("🚫 " + (data.message || "Device/IP Blocked!"));
+          forceLogoutLocal();
+          return;
+        }
         if (data.status === "ok" && data.programs) {
           populateProgramDropdowns(data.programs);
         }
@@ -1155,7 +1242,7 @@
       return decodedText.trim();
     }
 
-    // --- ADMIN MEMBER MANAGEMENT (ADD / EDIT / REMOVE / ACCESS) ---
+    // --- ADMIN MEMBER MANAGEMENT (ADD / EDIT / REMOVE / ACCESS / SECURITY) ---
     async function openManageMode() {
       if (!isAdminLoggedIn()) {
         alert("Yeh section sirf Admin ke liye hai!");
@@ -1173,16 +1260,91 @@
       document.getElementById("btnSubEdit").classList.toggle("active", tab === "edit");
       document.getElementById("btnSubRemove").classList.toggle("active-red", tab === "remove");
       document.getElementById("btnSubAccess").classList.toggle("active-purple", tab === "access");
+      document.getElementById("btnSubSecurity").classList.toggle("active-dark", tab === "security");
 
       document.getElementById("subManageAdd").style.display = (tab === "add") ? "block" : "none";
       document.getElementById("subManageEdit").style.display = (tab === "edit") ? "block" : "none";
       document.getElementById("subManageRemove").style.display = (tab === "remove") ? "block" : "none";
       document.getElementById("subManageAccess").style.display = (tab === "access") ? "block" : "none";
+      document.getElementById("subManageSecurity").style.display = (tab === "security") ? "block" : "none";
 
       if (tab === "add") {
         loadBranchesAndSuggestId();
       } else if (tab === "access") {
         loadAccessUsersList();
+      } else if (tab === "security") {
+        loadSecurityLogsList();
+      }
+    }
+
+    // --- SUB-TAB 5: SECURITY LOGS & UNBLOCK DEVICE/IP ---
+    async function loadSecurityLogsList() {
+      const container = document.getElementById("securityLogsContainer");
+      container.innerHTML = "<div style='padding:14px; text-align:center; color:#666; font-size:13px;'>⏳ Loading security logs...</div>";
+
+      const pin = getAuthSession().pin;
+      try {
+        const res = await fetch(`${SCRIPT_URL}?action=get_security_logs&pin=${encodeURIComponent(pin)}`);
+        const data = await res.json();
+        if (data.status === "ok" && data.logs) {
+          renderSecurityLogsList(data.logs);
+        } else {
+          container.innerHTML = "<div style='padding:12px; color:#c62828; font-size:13px;'>⚠️ Security logs load nahi ho sake.</div>";
+        }
+      } catch (e) {
+        container.innerHTML = "<div style='padding:12px; color:#c62828; font-size:13px;'>⚠️ Network Error!</div>";
+      }
+    }
+
+    function renderSecurityLogsList(logs) {
+      const container = document.getElementById("securityLogsContainer");
+      if (!logs || logs.length === 0) {
+        container.innerHTML = "<div style='padding:14px; background:#e8f5e9; border-radius:10px; color:#2e7d32; font-size:13px; font-weight:700; text-align:center;'>✅ Abhi tak koi galat PIN attempt ya block record nahi hai.</div>";
+        return;
+      }
+
+      container.innerHTML = logs.map(item => {
+        const isBlocked = (item.status || "").toLowerCase() === "blocked";
+        const isUnblocked = (item.status || "").toLowerCase() === "unblocked";
+        const cardClass = isBlocked ? "blocked-card" : (isUnblocked ? "unblocked-card" : "");
+        const statusColor = isBlocked ? "#c62828" : (isUnblocked ? "#2e7d32" : "#ef6c00");
+
+        return `
+          <div class="access-user-card ${cardClass}">
+            <div style="text-align:left; flex:1; font-size:12px;">
+              <b style="color:${statusColor}; font-size:13px;">● ${item.status}</b> <small style="color:#555;">(${item.time})</small><br>
+              <span><b>IP:</b> ${item.ip} | <b>Device:</b> ${item.deviceInfo}</span><br>
+              <small style="color:#444;"><b>ID:</b> ${item.deviceId}</small><br>
+              <small style="color:#c62828;"><b>Tried PINs:</b> ${item.wrongPins}</small>
+            </div>
+            <div class="access-actions-col">
+              ${isBlocked ? `<button type="button" class="btn-mini-act" style="background:#2e7d32;" onclick="handleSecurityAction('unblock', ${item.rowIndex})">🔓 Unblock</button>` : ''}
+              <button type="button" class="btn-mini-act" style="background:#546e7a;" onclick="handleSecurityAction('delete', ${item.rowIndex})">🗑️ Clear</button>
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    async function handleSecurityAction(op, rowIndex) {
+      const msg = op === "unblock"
+        ? "Kya aap is Device / IP ko Unblock karna chahte hain?"
+        : "Kya aap is security log entry ko delete karna chahte hain?";
+      if (!confirm(msg)) return;
+
+      const pin = getAuthSession().pin;
+      try {
+        const res = await fetch(`${SCRIPT_URL}?action=manage_security_log&op=${encodeURIComponent(op)}&rowIndex=${rowIndex}&pin=${encodeURIComponent(pin)}`);
+        const data = await res.json();
+        if (data.status === "ok") {
+          playBeep("success");
+          renderSecurityLogsList(data.logs);
+          if (op === "unblock") alert("✅ Device / IP Unblock ho gaya hai!");
+        } else {
+          alert("⚠️ " + (data.message || "Action failed."));
+        }
+      } catch (e) {
+        alert("⚠️ Network Error!");
       }
     }
 
@@ -1715,11 +1877,17 @@
       statusBox.className = "scan-status";
       statusBox.innerText = `⏳ Marking Present: ${memberName}...`;
 
-      const fetchUrl = `${SCRIPT_URL}?action=scan&id=${encodeURIComponent(memberId)}&pin=${encodeURIComponent(pin)}&program=${encodeURIComponent(attProg)}`;
+      const fetchUrl = `${SCRIPT_URL}?action=scan&id=${encodeURIComponent(memberId)}&pin=${encodeURIComponent(pin)}&program=${encodeURIComponent(attProg)}&deviceId=${encodeURIComponent(getOrCreateDeviceId())}&ip=${encodeURIComponent(cachedPublicIp)}`;
 
       try {
         const res = await fetch(fetchUrl);
         const data = await res.json();
+
+        if (data.status === "blocked") {
+          alert("🚫 " + (data.message || "Device/IP Blocked!"));
+          forceLogoutLocal();
+          return;
+        }
 
         if (data.status === "success") {
           playBeep("success");
@@ -1825,11 +1993,18 @@
       const action = (scanPurpose === "attendance" && isStaffLoggedIn()) ? "scan" : "get";
       const attProg = getActiveProgramName();
 
-      const fetchUrl = `${SCRIPT_URL}?action=${action}&id=${encodeURIComponent(memberId)}&pin=${encodeURIComponent(pin)}&program=${encodeURIComponent(attProg)}`;
+      const fetchUrl = `${SCRIPT_URL}?action=${action}&id=${encodeURIComponent(memberId)}&pin=${encodeURIComponent(pin)}&program=${encodeURIComponent(attProg)}&deviceId=${encodeURIComponent(getOrCreateDeviceId())}&ip=${encodeURIComponent(cachedPublicIp)}`;
 
       try {
         const res = await fetch(fetchUrl);
         const data = await res.json();
+
+        if (data.status === "blocked") {
+          await stopScanner();
+          alert("🚫 " + (data.message || "Device/IP Blocked!"));
+          forceLogoutLocal();
+          return;
+        }
 
         if (scanPurpose === "chanda") {
           if (data.status === "found") {
@@ -2756,11 +2931,19 @@
         + `&amount=${encodeURIComponent(amount)}`
         + `&mode=${encodeURIComponent(mode)}`
         + `&remarks=${encodeURIComponent(remarks)}`
-        + `&coveredIds=${encodeURIComponent(coveredIdsStr)}`;
+        + `&coveredIds=${encodeURIComponent(coveredIdsStr)}`
+        + `&deviceId=${encodeURIComponent(getOrCreateDeviceId())}`
+        + `&ip=${encodeURIComponent(cachedPublicIp)}`;
 
       try {
         const res = await fetch(url);
         const data = await res.json();
+
+        if (data.status === "blocked") {
+          alert("🚫 " + (data.message || "Device/IP Blocked!"));
+          forceLogoutLocal();
+          return;
+        }
 
         if (data.status === "saved") {
           playBeep("success");
@@ -2941,6 +3124,8 @@
     }
 
     window.onload = async function() {
+      getOrCreateDeviceId();
+      fetchPublicIpAddress();
       populateProgramDropdowns(["Sunday Service"], "Sunday Service");
       updateRoleUI();
       updateOfflineBanner();
