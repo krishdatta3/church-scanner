@@ -57,6 +57,31 @@
     .role-admin { background: #e8f5e9; color: #2e7d32; border: 1px solid #a5d6a7; }
     .role-vol { background: #fff3e0; color: #e65100; border: 1px solid #ffcc80; }
 
+    .blocked-banner {
+      display: none;
+      background: #ffebee;
+      border: 1.5px solid #e53935;
+      color: #b71c1c;
+      padding: 10px 12px;
+      border-radius: 12px;
+      margin-bottom: 10px;
+      font-size: 12.5px;
+      font-weight: 700;
+      text-align: center;
+      line-height: 1.4;
+    }
+    .btn-recheck-block {
+      margin-top: 8px;
+      background: #b71c1c;
+      color: #fff;
+      border: none;
+      padding: 6px 14px;
+      border-radius: 14px;
+      font-size: 11.5px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
     .sync-bar {
       display: none;
       background: #fff3e0;
@@ -372,6 +397,12 @@
 
     <div id="roleBanner" class="role-banner"></div>
 
+    <!-- PERMANENT LOCKOUT BANNER WHEN BLOCKED AFTER 3 WRONG PINS -->
+    <div id="blockedBanner" class="blocked-banner">
+      🚫 <b>Security Lock:</b> 3 galat PIN attempts ke kaaran yeh device block kar diya gaya hai. Kripya Church Office Admin se sampark karein.<br>
+      <button type="button" class="btn-recheck-block" id="btnRecheckBlock" onclick="recheckBlockStatusFromServer()">🔄 Check Unblock Status</button>
+    </div>
+
     <div class="sync-bar" id="offlineSyncBar">
       <span id="offlineCountText">📥 Offline Pending: 0</span>
       <button type="button" class="btn-sync-now" id="syncNowBtn" onclick="syncOfflineQueue()">🔄 Sync Now</button>
@@ -492,7 +523,8 @@
         </div>
 
         <div class="form-group">
-          <label>Address</label>
+          <label>
+            Address</label>
           <input type="text" id="newMemberAddress" class="form-control" placeholder="Village / Post / District...">
         </div>
 
@@ -661,7 +693,7 @@
       <div id="subManageSecurity" style="display:none;">
         <div style="background:#eceff1; border:1.5px solid #b0bec5; border-radius:12px; padding:10px 12px; margin-bottom:12px; font-size:12.5px; color:#37474f;">
           <b>🛡️ 3-Strike Auto-Block Protection:</b><br>
-          Jo bhi device ya IP <b>3 baar galat PIN</b> dalta hai, woh apne aap block ho jata hai. Agar kisi volunteer ya member ka phone galti se block hua hai, to neeche se <b>Unblock</b> karein.
+          Jo bhi device ya IP <b>3 baar galat PIN</b> dalta hai, woh apne aap block ho jata hai aur uska Login button gayab ho jata hai. Agar kisi volunteer ya member ka phone galti se block hua hai, to neeche se <b>Unblock</b> karein.
         </div>
 
         <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
@@ -834,6 +866,7 @@
     const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbydwL0z_vqimEBH0-rU0UHkHDgB5oAQKGIX4nPJO4tBG86NcR_0XhIwMz6QUoTNqGR0/exec";
     const OFFLINE_QUEUE_KEY = "church_offline_queue_v1";
     const DEVICE_ID_KEY = "church_device_fingerprint_v1";
+    const DEVICE_BLOCKED_KEY = "church_device_blocked_v1";
 
     let html5QrCode = null;
     let isScanning = false;
@@ -858,7 +891,6 @@
     let addMemberRole = "member";
     let cachedPublicIp = "Unknown";
 
-    // --- UNIQUE DEVICE ID & PUBLIC IP HELPER ---
     function getOrCreateDeviceId() {
       let devId = localStorage.getItem(DEVICE_ID_KEY);
       if (!devId) {
@@ -894,7 +926,53 @@
       return cachedPublicIp;
     }
 
-    // --- ROLE & AUTH HELPERS ---
+    function isDeviceLocallyBlocked() {
+      return localStorage.getItem(DEVICE_BLOCKED_KEY) === "1";
+    }
+
+    function setDeviceBlockedState(isBlocked) {
+      if (isBlocked) {
+        localStorage.setItem(DEVICE_BLOCKED_KEY, "1");
+        localStorage.removeItem("church_staff_pin");
+        localStorage.removeItem("church_staff_role");
+        localStorage.removeItem("church_staff_name");
+      } else {
+        localStorage.removeItem(DEVICE_BLOCKED_KEY);
+      }
+      updateRoleUI();
+    }
+
+    async function recheckBlockStatusFromServer() {
+      const btn = document.getElementById("btnRecheckBlock");
+      if (btn) {
+        btn.disabled = true;
+        btn.innerText = "⏳ Checking...";
+      }
+
+      const devId = getOrCreateDeviceId();
+      const ipAddr = await fetchPublicIpAddress();
+
+      try {
+        const res = await fetch(`${SCRIPT_URL}?action=check_block_status&deviceId=${encodeURIComponent(devId)}&ip=${encodeURIComponent(ipAddr)}`);
+        const data = await res.json();
+        if (data.status === "ok" && !data.blocked) {
+          playBeep("success");
+          setDeviceBlockedState(false);
+          alert("✅ Admin ne aapka device unblock kar diya hai! Ab aap Login kar sakte hain.");
+        } else {
+          playBeep("warn");
+          alert("🚫 Abhi bhi block hai. Kripya Admin se unblock karne ko kahein.");
+        }
+      } catch (e) {
+        alert("⚠️ Network Error!");
+      }
+
+      if (btn) {
+        btn.disabled = false;
+        btn.innerText = "🔄 Check Unblock Status";
+      }
+    }
+
     function getAuthSession() {
       return {
         pin: localStorage.getItem("church_staff_pin") || "",
@@ -904,11 +982,13 @@
     }
 
     function isStaffLoggedIn() {
+      if (isDeviceLocallyBlocked()) return false;
       const s = getAuthSession();
       return (s.pin && (s.role === "admin" || s.role === "volunteer"));
     }
 
     function isAdminLoggedIn() {
+      if (isDeviceLocallyBlocked()) return false;
       const s = getAuthSession();
       return (s.pin && s.role === "admin");
     }
@@ -925,6 +1005,7 @@
     }
 
     function updateRoleUI() {
+      const blocked = isDeviceLocallyBlocked();
       const session = getAuthSession();
       const authBtn = document.getElementById("authBtn");
       const scanBtn = document.getElementById("scanToggleBtn");
@@ -933,8 +1014,24 @@
       const lookupBtn = document.getElementById("lookupModeBtn");
       const reportBtn = document.getElementById("reportModeBtn");
       const banner = document.getElementById("roleBanner");
+      const blockedBanner = document.getElementById("blockedBanner");
 
       authBtn.classList.remove("active-admin", "active-vol");
+
+      if (blocked) {
+        authBtn.style.display = "none";
+        scanBtn.innerText = "📷 Scan";
+        chandaBtn.style.display = "none";
+        manageBtn.style.display = "none";
+        lookupBtn.style.display = "none";
+        reportBtn.style.display = "none";
+        banner.style.display = "none";
+        blockedBanner.style.display = "block";
+        return;
+      }
+
+      blockedBanner.style.display = "none";
+      authBtn.style.display = "block";
 
       if (session.role === "admin" && session.pin) {
         authBtn.innerText = "🔓 Admin";
@@ -972,6 +1069,8 @@
     }
 
     async function handleAuthClick() {
+      if (isDeviceLocallyBlocked()) return;
+
       const session = getAuthSession();
       if (session.role === "admin" || session.role === "volunteer") {
         if (confirm(`Logout karein (${session.name} - ${session.role.toUpperCase()})?`)) {
@@ -1010,8 +1109,11 @@
           alert(`✅ Welcome ${data.userName} (${data.role.toUpperCase()})!`);
         } else if (data.status === "blocked") {
           playBeep("warn");
-          updateRoleUI();
-          alert("🚫 " + (data.message || "Device/IP Blocked!"));
+          setDeviceBlockedState(true);
+          hideAllSections();
+          document.getElementById("messageBox").style.display = "block";
+          document.getElementById("messageBox").innerText = "Scan a QR code to verify membership.";
+          alert("🚫 " + (data.message || "Device/IP Blocked! Login button disable kar diya gaya hai."));
         } else {
           playBeep("warn");
           updateRoleUI();
@@ -1195,7 +1297,7 @@
         const res = await fetch(`${SCRIPT_URL}?action=get_programs&pin=${encodeURIComponent(s.pin)}&deviceId=${encodeURIComponent(getOrCreateDeviceId())}&ip=${encodeURIComponent(cachedPublicIp)}`);
         const data = await res.json();
         if (data.status === "blocked") {
-          alert("🚫 " + (data.message || "Device/IP Blocked!"));
+          setDeviceBlockedState(true);
           forceLogoutLocal();
           return;
         }
@@ -1884,8 +1986,9 @@
         const data = await res.json();
 
         if (data.status === "blocked") {
-          alert("🚫 " + (data.message || "Device/IP Blocked!"));
+          setDeviceBlockedState(true);
           forceLogoutLocal();
+          alert("🚫 " + (data.message || "Device/IP Blocked!"));
           return;
         }
 
@@ -2001,8 +2104,9 @@
 
         if (data.status === "blocked") {
           await stopScanner();
-          alert("🚫 " + (data.message || "Device/IP Blocked!"));
+          setDeviceBlockedState(true);
           forceLogoutLocal();
+          alert("🚫 " + (data.message || "Device/IP Blocked!"));
           return;
         }
 
@@ -2940,8 +3044,9 @@
         const data = await res.json();
 
         if (data.status === "blocked") {
-          alert("🚫 " + (data.message || "Device/IP Blocked!"));
+          setDeviceBlockedState(true);
           forceLogoutLocal();
+          alert("🚫 " + (data.message || "Device/IP Blocked!"));
           return;
         }
 
@@ -3124,13 +3229,24 @@
     }
 
     window.onload = async function() {
-      getOrCreateDeviceId();
-      fetchPublicIpAddress();
+      const devId = getOrCreateDeviceId();
+      const ipAddr = await fetchPublicIpAddress();
       populateProgramDropdowns(["Sunday Service"], "Sunday Service");
       updateRoleUI();
       updateOfflineBanner();
       syncOfflineQueue();
-      fetchProgramsFromServer();
+
+      if (isDeviceLocallyBlocked()) {
+        try {
+          const chkRes = await fetch(`${SCRIPT_URL}?action=check_block_status&deviceId=${encodeURIComponent(devId)}&ip=${encodeURIComponent(ipAddr)}`);
+          const chkData = await chkRes.json();
+          if (chkData.status === "ok" && !chkData.blocked) {
+            setDeviceBlockedState(false);
+          }
+        } catch (e) {}
+      } else {
+        fetchProgramsFromServer();
+      }
 
       const params = new URLSearchParams(window.location.search);
       const urlId = params.get("id");
