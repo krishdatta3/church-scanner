@@ -27,7 +27,7 @@
       justify-content: space-between;
       align-items: center;
       gap: 3px;
-      margin-bottom: 12px;
+      margin-bottom: 10px;
       width: 100%;
     }
     .btn-mode {
@@ -39,10 +39,23 @@
       text-align: center;
     }
     .btn-mode.active-admin { background: #2e7d32; }
-    .btn-chanda { background: #e65100; }
-    .btn-add { background: #1565c0; display: none; }
+    .btn-mode.active-vol { background: #ef6c00; }
+    .btn-chanda { background: #e65100; display: none; }
+    .btn-manage { background: #1565c0; display: none; }
     .btn-lookup { background: #00695c; display: none; }
     .btn-report { background: #6a1b9a; display: none; }
+
+    .role-banner {
+      display: none;
+      font-size: 11.5px;
+      font-weight: 800;
+      padding: 5px 10px;
+      border-radius: 10px;
+      margin-bottom: 8px;
+      text-align: center;
+    }
+    .role-admin { background: #e8f5e9; color: #2e7d32; border: 1px solid #a5d6a7; }
+    .role-vol { background: #fff3e0; color: #e65100; border: 1px solid #ffcc80; }
 
     .sync-bar {
       display: none;
@@ -75,8 +88,8 @@
       display: flex; background: #eceff1; padding: 4px; border-radius: 12px; gap: 4px;
     }
     .btn-pill {
-      flex: 1; padding: 8px 6px; border: none; border-radius: 9px;
-      font-size: 12.5px; font-weight: 700; cursor: pointer;
+      flex: 1; padding: 8px 4px; border: none; border-radius: 9px;
+      font-size: 12px; font-weight: 700; cursor: pointer;
       background: transparent; color: #555;
     }
     .btn-pill.active {
@@ -84,6 +97,9 @@
     }
     .btn-pill.active-green {
       background: #2e7d32; color: #fff; box-shadow: 0 2px 6px rgba(0,0,0,0.12);
+    }
+    .btn-pill.active-red {
+      background: #c62828; color: #fff; box-shadow: 0 2px 6px rgba(0,0,0,0.12);
     }
 
     #scannerSection { display: none; margin-top: 10px; }
@@ -102,7 +118,7 @@
       padding: 6px 14px; border-radius: 16px; font-size: 12.5px; font-weight: 800; cursor: pointer;
     }
 
-    #attendanceSection, #chandaSection, #addMemberSection, #lookupSection, #reportSection { display: none; text-align: left; }
+    #attendanceSection, #chandaSection, #manageSection, #lookupSection, #reportSection { display: none; text-align: left; }
     .form-group { margin-bottom: 12px; text-align: left; }
     .form-group label { display: block; font-size: 13px; font-weight: 700; color: #333; margin-bottom: 4px; }
     .form-control {
@@ -304,14 +320,18 @@
 
   <div class="card">
     <div class="top-bar">
-      <button class="btn-mode" id="scanToggleBtn" onclick="openAttendanceOrScan()">📋 Attend</button>
+      <button class="btn-mode" id="scanToggleBtn" onclick="openAttendanceOrScan()">📷 Scan</button>
       <button class="btn-mode btn-chanda" id="chandaModeBtn" onclick="openChandaMode()">💰 Donation</button>
-      <button class="btn-mode btn-add" id="addMemberModeBtn" onclick="openAddMemberMode()">➕ Add</button>
+      <button class="btn-mode btn-manage" id="manageModeBtn" onclick="openManageMode()">⚙️ Manage</button>
       <button class="btn-mode btn-lookup" id="lookupModeBtn" onclick="openLookupMode()">🪪 Card</button>
       <button class="btn-mode btn-report" id="reportModeBtn" onclick="openReportMode()">📊 Report</button>
-      <button class="btn-mode" id="adminBtn" onclick="toggleAdmin()">🔒 Admin</button>
+      <button class="btn-mode" id="authBtn" onclick="handleAuthClick()">🔒 Login</button>
     </div>
 
+    <!-- ACTIVE ROLE BADGE -->
+    <div id="roleBanner" class="role-banner"></div>
+
+    <!-- OFFLINE SYNC BANNER -->
     <div class="sync-bar" id="offlineSyncBar">
       <span id="offlineCountText">📥 Offline Pending: 0</span>
       <button type="button" class="btn-sync-now" id="syncNowBtn" onclick="syncOfflineQueue()">🔄 Sync Now</button>
@@ -321,7 +341,7 @@
     <div class="sub-title" id="pageSubTitle">Digital Membership Verification</div>
     <hr class="divider">
 
-    <!-- ADMIN ATTENDANCE SECTION -->
+    <!-- STAFF ATTENDANCE SECTION (VOLUNTEER + ADMIN) -->
     <div id="attendanceSection">
       <div class="form-group">
         <label>1. Select Program / Event (Attendance):</label>
@@ -349,93 +369,208 @@
       <button class="btn-mode" style="margin-top:10px; padding:8px 18px; background:#555;" onclick="stopScanner()">✖ Close Camera</button>
     </div>
 
-    <!-- ADD NEW MEMBER / PASTOR SECTION -->
-    <div id="addMemberSection">
+    <!-- ADMIN MEMBER MANAGEMENT SECTION (ADD / EDIT / REMOVE) -->
+    <div id="manageSection">
       <div class="form-group">
-        <label>1. Record Type (Sheet):</label>
+        <label>Select Action:</label>
         <div class="mode-switch-row">
-          <button type="button" class="btn-pill active" id="btnAddRoleMember" onclick="setAddMemberRole('member')">👤 Member</button>
-          <button type="button" class="btn-pill" id="btnAddRolePastor" onclick="setAddMemberRole('pastor')">✝️ Pastor</button>
+          <button type="button" class="btn-pill active" id="btnSubAdd" onclick="switchManageSubTab('add')">➕ Add New</button>
+          <button type="button" class="btn-pill" id="btnSubEdit" onclick="switchManageSubTab('edit')">✏️ Edit</button>
+          <button type="button" class="btn-pill" id="btnSubRemove" onclick="switchManageSubTab('remove')">🗑️ Status / Remove</button>
         </div>
       </div>
 
-      <div class="form-grid-2">
+      <!-- SUB-TAB 1: ADD NEW MEMBER / PASTOR -->
+      <div id="subManageAdd">
         <div class="form-group">
-          <label>2. Branch *</label>
-          <select id="newMemberBranchSelect" class="form-control" onchange="handleNewBranchChange()">
-            <option value="">Loading...</option>
-          </select>
-          <input type="text" id="newMemberBranchCustom" class="form-control" style="display:none; margin-top:6px;" placeholder="Type new branch..." oninput="refreshSuggestedMemberId()">
+          <label>Record Type (Sheet):</label>
+          <div class="mode-switch-row">
+            <button type="button" class="btn-pill active" id="btnAddRoleMember" onclick="setAddMemberRole('member')">👤 Member</button>
+            <button type="button" class="btn-pill" id="btnAddRolePastor" onclick="setAddMemberRole('pastor')">✝️ Pastor</button>
+          </div>
+        </div>
+
+        <div class="form-grid-2">
+          <div class="form-group">
+            <label>Branch *</label>
+            <select id="newMemberBranchSelect" class="form-control" onchange="handleNewBranchChange()">
+              <option value="">Loading...</option>
+            </select>
+            <input type="text" id="newMemberBranchCustom" class="form-control" style="display:none; margin-top:6px;" placeholder="Type new branch..." oninput="refreshSuggestedMemberId()">
+          </div>
+
+          <div class="form-group">
+            <label>Member ID *</label>
+            <input type="text" id="newMemberId" class="form-control" placeholder="e.g. ELLC-JAR-509" style="font-weight:700; color:#1a237e;">
+          </div>
         </div>
 
         <div class="form-group">
-          <label>3. Member ID *</label>
-          <input type="text" id="newMemberId" class="form-control" placeholder="e.g. ELLC-JAR-509" style="font-weight:700; color:#1a237e;">
+          <label>Full Name *</label>
+          <input type="text" id="newMemberName" class="form-control" placeholder="Enter full name...">
+        </div>
+
+        <div class="form-grid-2">
+          <div class="form-group">
+            <label>Care of (Father / Husband)</label>
+            <input type="text" id="newMemberCareOf" class="form-control" placeholder="Father or Husband name...">
+          </div>
+
+          <div class="form-group">
+            <label>Designation</label>
+            <input type="text" id="newMemberDesig" class="form-control" value="MEMBER">
+          </div>
+        </div>
+
+        <div class="form-grid-2">
+          <div class="form-group">
+            <label>Gender</label>
+            <select id="newMemberGender" class="form-control">
+              <option value="Male">Male</option>
+              <option value="Female">Female</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label>Date of Birth</label>
+            <input type="text" id="newMemberDob" class="form-control" placeholder="DD/MM/YYYY">
+          </div>
+        </div>
+
+        <div class="form-grid-2">
+          <div class="form-group">
+            <label>Mobile Number</label>
+            <input type="tel" id="newMemberMobile" class="form-control" placeholder="10-digit mobile...">
+          </div>
+
+          <div class="form-group">
+            <label>Aadhaar / UID</label>
+            <input type="text" id="newMemberUid" class="form-control" placeholder="12-digit UID...">
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label>Address</label>
+          <input type="text" id="newMemberAddress" class="form-control" placeholder="Village / Post / District...">
+        </div>
+
+        <div class="form-grid-2">
+          <div class="form-group">
+            <label>Valid Upto</label>
+            <input type="text" id="newMemberValid" class="form-control" placeholder="DD/MM/YYYY">
+          </div>
+
+          <div class="form-group">
+            <label>Photo Link (Optional)</label>
+            <input type="text" id="newMemberPhoto" class="form-control" placeholder="Google Drive URL...">
+          </div>
+        </div>
+
+        <button type="button" class="btn-submit" style="background:#1565c0;" id="saveNewMemberBtn" onclick="submitNewMember()">✅ Save Member & View ID Card</button>
+      </div>
+
+      <!-- SUB-TAB 2: EDIT EXISTING MEMBER -->
+      <div id="subManageEdit" style="display:none;">
+        <div class="form-group">
+          <label>Search Member to Edit (Name or ID):</label>
+          <div class="search-row">
+            <input type="text" id="editSearchInput" class="form-control" placeholder="Type name or ID..." onkeyup="handleEditSearchKey(event)">
+            <button type="button" class="btn-small" onclick="searchForEditMember()">🔍</button>
+          </div>
+          <div id="editSearchResultsBox" class="search-results"></div>
+        </div>
+
+        <div id="editFormFields" style="display:none; background:#f8f9fa; padding:12px; border-radius:12px; border:1px solid #cfd8dc;">
+          <div style="font-weight:800; color:#1a237e; margin-bottom:8px;" id="editMemberHeader">Editing ID:</div>
+          <input type="hidden" id="editTargetId">
+
+          <div class="form-group">
+            <label>Full Name *</label>
+            <input type="text" id="editName" class="form-control">
+          </div>
+
+          <div class="form-grid-2">
+            <div class="form-group">
+              <label>Care of</label>
+              <input type="text" id="editCareOf" class="form-control">
+            </div>
+            <div class="form-group">
+              <label>Designation</label>
+              <input type="text" id="editDesig" class="form-control">
+            </div>
+          </div>
+
+          <div class="form-grid-2">
+            <div class="form-group">
+              <label>Branch *</label>
+              <input type="text" id="editBranch" class="form-control">
+            </div>
+            <div class="form-group">
+              <label>Gender</label>
+              <select id="editGender" class="form-control">
+                <option value="Male">Male</option>
+                <option value="Female">Female</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="form-grid-2">
+            <div class="form-group">
+              <label>Mobile</label>
+              <input type="tel" id="editMobile" class="form-control">
+            </div>
+            <div class="form-group">
+              <label>Aadhaar / UID</label>
+              <input type="text" id="editUid" class="form-control">
+            </div>
+          </div>
+
+          <div class="form-grid-2">
+            <div class="form-group">
+              <label>Date of Birth</label>
+              <input type="text" id="editDob" class="form-control">
+            </div>
+            <div class="form-group">
+              <label>Valid Upto</label>
+              <input type="text" id="editValid" class="form-control">
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label>Address</label>
+            <input type="text" id="editAddress" class="form-control">
+          </div>
+
+          <div class="form-group">
+            <label>Photo Link</label>
+            <input type="text" id="editPhoto" class="form-control">
+          </div>
+
+          <button type="button" class="btn-submit" style="background:#2e7d32;" id="saveEditBtn" onclick="submitEditMember()">💾 Update Details in Sheet</button>
         </div>
       </div>
 
-      <div class="form-group">
-        <label>4. Full Name *</label>
-        <input type="text" id="newMemberName" class="form-control" placeholder="Enter full name...">
-      </div>
-
-      <div class="form-grid-2">
+      <!-- SUB-TAB 3: DEACTIVATE / REACTIVATE / DELETE MEMBER -->
+      <div id="subManageRemove" style="display:none;">
         <div class="form-group">
-          <label>5. Care of (Father / Husband)</label>
-          <input type="text" id="newMemberCareOf" class="form-control" placeholder="Father or Husband name...">
+          <label>Search Member (Includes Active & Inactive):</label>
+          <div class="search-row">
+            <input type="text" id="remSearchInput" class="form-control" placeholder="Type name or ID..." onkeyup="handleRemSearchKey(event)">
+            <button type="button" class="btn-small" onclick="searchForRemoveMember()">🔍</button>
+          </div>
+          <div id="remSearchResultsBox" class="search-results"></div>
         </div>
 
-        <div class="form-group">
-          <label>6. Designation</label>
-          <input type="text" id="newMemberDesig" class="form-control" value="MEMBER">
-        </div>
-      </div>
+        <div id="remActionBox" style="display:none; background:#fff3e0; border:1.5px solid #ffb74d; border-radius:12px; padding:12px;">
+          <div style="font-weight:800; font-size:15px; color:#111;" id="remMemberTitle"></div>
+          <div style="font-size:12.5px; color:#555; margin-bottom:10px;" id="remMemberSub"></div>
 
-      <div class="form-grid-2">
-        <div class="form-group">
-          <label>7. Gender</label>
-          <select id="newMemberGender" class="form-control">
-            <option value="Male">Male</option>
-            <option value="Female">Female</option>
-          </select>
-        </div>
-
-        <div class="form-group">
-          <label>8. Date of Birth</label>
-          <input type="text" id="newMemberDob" class="form-control" placeholder="DD/MM/YYYY">
+          <div style="display:flex; flex-direction:column; gap:8px;">
+            <button type="button" class="btn-submit" style="background:#ef6c00; font-size:14px; padding:10px;" id="btnToggleStatus" onclick="executeMemberRemove('deactivate')">⏸️ Mark Inactive (Hide from Reports & Scans)</button>
+            <button type="button" class="btn-submit" style="background:#c62828; font-size:14px; padding:10px;" onclick="executeMemberRemove('delete')">🗑️ Permanently Delete Row from Sheet</button>
+          </div>
         </div>
       </div>
-
-      <div class="form-grid-2">
-        <div class="form-group">
-          <label>9. Mobile Number</label>
-          <input type="tel" id="newMemberMobile" class="form-control" placeholder="10-digit mobile...">
-        </div>
-
-        <div class="form-group">
-          <label>10. Aadhaar / UID</label>
-          <input type="text" id="newMemberUid" class="form-control" placeholder="12-digit UID...">
-        </div>
-      </div>
-
-      <div class="form-group">
-        <label>11. Address</label>
-        <input type="text" id="newMemberAddress" class="form-control" placeholder="Village / Post / District...">
-      </div>
-
-      <div class="form-grid-2">
-        <div class="form-group">
-          <label>12. Valid Upto</label>
-          <input type="text" id="newMemberValid" class="form-control" placeholder="DD/MM/YYYY">
-        </div>
-
-        <div class="form-group">
-          <label>13. Photo Link (Optional)</label>
-          <input type="text" id="newMemberPhoto" class="form-control" placeholder="Google Drive URL...">
-        </div>
-      </div>
-
-      <button type="button" class="btn-submit" style="background:#1565c0;" id="saveNewMemberBtn" onclick="submitNewMember()">✅ Save Member & View ID Card</button>
     </div>
 
     <!-- ADMIN FULL ID LOOKUP SECTION -->
@@ -466,7 +601,7 @@
       </div>
     </div>
 
-    <!-- DONATION SECTION -->
+    <!-- DONATION SECTION (VOLUNTEER + ADMIN) -->
     <div id="chandaSection">
       <div class="form-group">
         <label>Donation Type:</label>
@@ -567,7 +702,7 @@
       </div>
     </div>
 
-    <div id="messageBox" class="loader">Scan a QR code or select an option above.</div>
+    <div id="messageBox" class="loader">Scan a QR code to verify membership.</div>
 
     <!-- MEMBER ID CARD SECTION -->
     <div id="cardSection" style="display:none;">
@@ -604,6 +739,7 @@
     let lastScannedId = "";
     let lastScanTime = 0;
     let selectedMemberForChanda = null;
+    let selectedMemberForRemove = null;
     let connectedFamilyList = [];
     let lastReceiptData = null;
     let cachedPrograms = ["Sunday Service"];
@@ -617,6 +753,115 @@
     let contribEntryMode = "family";
     let reportViewMode = "family";
     let addMemberRole = "member";
+
+    // --- ROLE & AUTH HELPERS ---
+    function getAuthSession() {
+      return {
+        pin: localStorage.getItem("church_staff_pin") || "",
+        role: localStorage.getItem("church_staff_role") || "public", // 'admin', 'volunteer', or 'public'
+        name: localStorage.getItem("church_staff_name") || ""
+      };
+    }
+
+    function isStaffLoggedIn() {
+      const s = getAuthSession();
+      return (s.pin && (s.role === "admin" || s.role === "volunteer"));
+    }
+
+    function isAdminLoggedIn() {
+      const s = getAuthSession();
+      return (s.pin && s.role === "admin");
+    }
+
+    function updateRoleUI() {
+      const session = getAuthSession();
+      const authBtn = document.getElementById("authBtn");
+      const scanBtn = document.getElementById("scanToggleBtn");
+      const chandaBtn = document.getElementById("chandaModeBtn");
+      const manageBtn = document.getElementById("manageModeBtn");
+      const lookupBtn = document.getElementById("lookupModeBtn");
+      const reportBtn = document.getElementById("reportModeBtn");
+      const banner = document.getElementById("roleBanner");
+
+      authBtn.classList.remove("active-admin", "active-vol");
+
+      if (session.role === "admin" && session.pin) {
+        authBtn.innerText = "🔓 Admin";
+        authBtn.classList.add("active-admin");
+        scanBtn.innerText = "📋 Attend";
+        chandaBtn.style.display = "block";
+        manageBtn.style.display = "block";
+        lookupBtn.style.display = "block";
+        reportBtn.style.display = "block";
+
+        banner.style.display = "block";
+        banner.className = "role-banner role-admin";
+        banner.innerText = `🛡️ Logged in as: ${session.name} (ADMIN)`;
+      } else if (session.role === "volunteer" && session.pin) {
+        authBtn.innerText = "🟠 Vol.";
+        authBtn.classList.add("active-vol");
+        scanBtn.innerText = "📋 Attend";
+        chandaBtn.style.display = "block";
+        manageBtn.style.display = "none";
+        lookupBtn.style.display = "none";
+        reportBtn.style.display = "none";
+
+        banner.style.display = "block";
+        banner.className = "role-banner role-vol";
+        banner.innerText = `🤝 Logged in as: ${session.name} (VOLUNTEER)`;
+      } else {
+        authBtn.innerText = "🔒 Login";
+        scanBtn.innerText = "📷 Scan";
+        chandaBtn.style.display = "none";
+        manageBtn.style.display = "none";
+        lookupBtn.style.display = "none";
+        reportBtn.style.display = "none";
+        banner.style.display = "none";
+      }
+    }
+
+    async function handleAuthClick() {
+      const session = getAuthSession();
+      if (session.role === "admin" || session.role === "volunteer") {
+        if (confirm(`Logout karein (${session.name} - ${session.role.toUpperCase()})?`)) {
+          localStorage.removeItem("church_staff_pin");
+          localStorage.removeItem("church_staff_role");
+          localStorage.removeItem("church_staff_name");
+          updateRoleUI();
+          hideAllSections();
+          document.getElementById("pageSubTitle").innerText = "Digital Membership Verification";
+          document.getElementById("messageBox").style.display = "block";
+          document.getElementById("messageBox").innerText = "Scan a QR code to verify membership.";
+        }
+        return;
+      }
+
+      const input = prompt("Staff / Admin PIN daalein:");
+      if (!input || !input.trim()) return;
+
+      const enteredPin = input.trim();
+      const authBtn = document.getElementById("authBtn");
+      authBtn.innerText = "⏳...";
+
+      try {
+        const res = await fetch(`${SCRIPT_URL}?action=verify_pin&pin=${encodeURIComponent(enteredPin)}`);
+        const data = await res.json();
+        if (data.status === "ok" && (data.role === "admin" || data.role === "volunteer")) {
+          localStorage.setItem("church_staff_pin", enteredPin);
+          localStorage.setItem("church_staff_role", data.role);
+          localStorage.setItem("church_staff_name", data.userName || "Staff");
+          updateRoleUI();
+          fetchProgramsFromServer();
+          alert(`✅ Welcome ${data.userName} (${data.role.toUpperCase()})!`);
+        } else {
+          updateRoleUI();
+          alert("❌ Galat ya Inactive PIN!");
+        }
+      } catch (e) {
+        updateRoleUI();
+        alert("⚠️ Network Error! PIN verify karne ke liye internet zaroori hai.");
+      }
+    }
 
     function setContribEntryMode(mode) {
       contribEntryMode = mode;
@@ -784,10 +1029,10 @@
     }
 
     async function fetchProgramsFromServer() {
-      const pin = localStorage.getItem("church_admin_pin");
-      if (!pin) return;
+      const s = getAuthSession();
+      if (!s.pin) return;
       try {
-        const res = await fetch(`${SCRIPT_URL}?action=get_programs&pin=${encodeURIComponent(pin)}`);
+        const res = await fetch(`${SCRIPT_URL}?action=get_programs&pin=${encodeURIComponent(s.pin)}`);
         const data = await res.json();
         if (data.status === "ok" && data.programs) {
           populateProgramDropdowns(data.programs);
@@ -795,66 +1040,11 @@
       } catch (e) {}
     }
 
-    function updateAdminUI() {
-      const pin = localStorage.getItem("church_admin_pin");
-      const btn = document.getElementById("adminBtn");
-      const scanBtn = document.getElementById("scanToggleBtn");
-      const addBtn = document.getElementById("addMemberModeBtn");
-      const lookupBtn = document.getElementById("lookupModeBtn");
-      const reportBtn = document.getElementById("reportModeBtn");
-      if (pin) {
-        btn.innerText = "🔓 Admin";
-        btn.classList.add("active-admin");
-        scanBtn.innerText = "📋 Attend";
-        addBtn.style.display = "block";
-        lookupBtn.style.display = "block";
-        reportBtn.style.display = "block";
-      } else {
-        btn.innerText = "🔒 Admin";
-        btn.classList.remove("active-admin");
-        scanBtn.innerText = "📷 Scan";
-        addBtn.style.display = "none";
-        lookupBtn.style.display = "none";
-        reportBtn.style.display = "none";
-      }
-    }
-
-    function ensureAdmin() {
-      let pin = localStorage.getItem("church_admin_pin");
-      if (pin === "2406") return true;
-      const input = prompt("Church Office Admin PIN daalein:");
-      if (input && input.trim() === "2406") {
-        localStorage.setItem("church_admin_pin", "2406");
-        updateAdminUI();
-        fetchProgramsFromServer();
-        return true;
-      } else if (input !== null) {
-        alert("Galat PIN!");
-      }
-      return false;
-    }
-
-    function toggleAdmin() {
-      const currentPin = localStorage.getItem("church_admin_pin");
-      if (currentPin) {
-        if (confirm("Admin Mode band karein?")) {
-          localStorage.removeItem("church_admin_pin");
-          updateAdminUI();
-          hideAllSections();
-          document.getElementById("messageBox").style.display = "block";
-        }
-      } else {
-        if (ensureAdmin()) {
-          alert("Admin Mode Active!");
-        }
-      }
-    }
-
     function hideAllSections() {
       document.getElementById("attendanceSection").style.display = "none";
       document.getElementById("scannerSection").style.display = "none";
       document.getElementById("chandaSection").style.display = "none";
-      document.getElementById("addMemberSection").style.display = "none";
+      document.getElementById("manageSection").style.display = "none";
       document.getElementById("lookupSection").style.display = "none";
       document.getElementById("reportSection").style.display = "none";
       document.getElementById("cardSection").style.display = "none";
@@ -887,14 +1077,31 @@
       return decodedText.trim();
     }
 
-    // --- ADD NEW MEMBER / PASTOR MODE ---
-    async function openAddMemberMode() {
-      if (!ensureAdmin()) return;
+    // --- ADMIN MEMBER MANAGEMENT (ADD / EDIT / REMOVE) ---
+    async function openManageMode() {
+      if (!isAdminLoggedIn()) {
+        alert("Yeh section sirf Admin ke liye hai!");
+        return;
+      }
       if (isScanning) await stopScanner();
       hideAllSections();
-      document.getElementById("addMemberSection").style.display = "block";
-      document.getElementById("pageSubTitle").innerText = "Register New Member / Pastor";
-      await loadBranchesAndSuggestId();
+      document.getElementById("manageSection").style.display = "block";
+      document.getElementById("pageSubTitle").innerText = "Admin Member Management";
+      switchManageSubTab("add");
+    }
+
+    function switchManageSubTab(tab) {
+      document.getElementById("btnSubAdd").classList.toggle("active", tab === "add");
+      document.getElementById("btnSubEdit").classList.toggle("active", tab === "edit");
+      document.getElementById("btnSubRemove").classList.toggle("active-red", tab === "remove");
+
+      document.getElementById("subManageAdd").style.display = (tab === "add") ? "block" : "none";
+      document.getElementById("subManageEdit").style.display = (tab === "edit") ? "block" : "none";
+      document.getElementById("subManageRemove").style.display = (tab === "remove") ? "block" : "none";
+
+      if (tab === "add") {
+        loadBranchesAndSuggestId();
+      }
     }
 
     function setAddMemberRole(role) {
@@ -927,7 +1134,7 @@
     }
 
     async function loadBranchesAndSuggestId() {
-      const pin = localStorage.getItem("church_admin_pin");
+      const pin = getAuthSession().pin;
       const bSel = document.getElementById("newMemberBranchSelect");
       try {
         const res = await fetch(`${SCRIPT_URL}?action=get_next_id&branch=&role=${encodeURIComponent(addMemberRole)}&pin=${encodeURIComponent(pin)}`);
@@ -949,7 +1156,7 @@
     }
 
     async function refreshSuggestedMemberId() {
-      const pin = localStorage.getItem("church_admin_pin");
+      const pin = getAuthSession().pin;
       const branch = getActiveNewBranchName();
       try {
         const res = await fetch(`${SCRIPT_URL}?action=get_next_id&branch=${encodeURIComponent(branch)}&role=${encodeURIComponent(addMemberRole)}&pin=${encodeURIComponent(pin)}`);
@@ -961,7 +1168,7 @@
     }
 
     async function submitNewMember() {
-      const pin = localStorage.getItem("church_admin_pin");
+      const pin = getAuthSession().pin;
       const memberId = document.getElementById("newMemberId").value.trim().toUpperCase();
       const name = document.getElementById("newMemberName").value.trim();
       const branch = getActiveNewBranchName();
@@ -1029,10 +1236,199 @@
       btn.innerText = "✅ Save Member & View ID Card";
     }
 
-    // --- ATTENDANCE MODE ---
+    // --- EDIT MEMBER SUB-TAB ---
+    let editSearchTimer = null;
+    function handleEditSearchKey(e) {
+      clearTimeout(editSearchTimer);
+      if (e.key === "Enter") searchForEditMember();
+      else editSearchTimer = setTimeout(searchForEditMember, 450);
+    }
+
+    async function searchForEditMember() {
+      const q = document.getElementById("editSearchInput").value.trim();
+      const box = document.getElementById("editSearchResultsBox");
+      if (q.length < 2) { box.style.display = "none"; return; }
+      box.style.display = "block";
+      box.innerHTML = "<div style='padding:10px; color:#666;'>⏳ Searching...</div>";
+
+      const pin = getAuthSession().pin;
+      try {
+        const res = await fetch(`${SCRIPT_URL}?action=search&query=${encodeURIComponent(q)}&includeInactive=1&pin=${encodeURIComponent(pin)}`);
+        const data = await res.json();
+        if (data.status === "ok" && data.results.length > 0) {
+          box.innerHTML = data.results.map(m => `
+            <div class="search-item" onclick="loadMemberIntoEditForm('${m.memberId}')">
+              <div>
+                <b>${m.name}</b> <span style="color:#1a237e;">(${m.memberId})</span><br>
+                <small>C/o: ${m.careOf} | ${m.branch}</small>
+              </div>
+              <button type="button" class="btn-card-mini">✏️ Edit</button>
+            </div>
+          `).join("");
+        } else {
+          box.innerHTML = "<div style='padding:10px; color:#c62828;'>No matching member found.</div>";
+        }
+      } catch (e) {
+        box.innerHTML = "<div style='padding:10px; color:#c62828;'>⚠️ Network Error.</div>";
+      }
+    }
+
+    async function loadMemberIntoEditForm(memberId) {
+      const pin = getAuthSession().pin;
+      const box = document.getElementById("editSearchResultsBox");
+      box.innerHTML = "<div style='padding:10px; color:#666;'>⏳ Loading full record...</div>";
+
+      try {
+        const res = await fetch(`${SCRIPT_URL}?action=get&id=${encodeURIComponent(memberId)}&pin=${encodeURIComponent(pin)}`);
+        const data = await res.json();
+        if (data.status === "found" && data.member) {
+          const m = data.member;
+          box.style.display = "none";
+          document.getElementById("editFormFields").style.display = "block";
+          document.getElementById("editMemberHeader").innerText = `Editing ID: ${m.memberId}`;
+          document.getElementById("editTargetId").value = m.memberId;
+          document.getElementById("editName").value = m.name;
+          document.getElementById("editCareOf").value = m.careOf === "N/A" ? "" : m.careOf;
+          document.getElementById("editDesig").value = m.designation;
+          document.getElementById("editBranch").value = m.branch;
+          document.getElementById("editGender").value = (m.gender.toLowerCase() === "female") ? "Female" : "Male";
+          document.getElementById("editMobile").value = m.mobile === "N/A" ? "" : m.mobile;
+          document.getElementById("editUid").value = m.uid === "N/A" ? "" : m.uid;
+          document.getElementById("editDob").value = m.dob === "N/A" ? "" : m.dob;
+          document.getElementById("editValid").value = m.validUpto === "N/A" ? "" : m.validUpto;
+          document.getElementById("editAddress").value = m.address === "N/A" ? "" : m.address;
+          document.getElementById("editPhoto").value = m.photoUrl || "";
+        }
+      } catch (e) {
+        alert("Network error!");
+      }
+    }
+
+    async function submitEditMember() {
+      const pin = getAuthSession().pin;
+      const memberId = document.getElementById("editTargetId").value;
+      const btn = document.getElementById("saveEditBtn");
+      btn.disabled = true;
+      btn.innerText = "⏳ Updating Sheet...";
+
+      const url = `${SCRIPT_URL}?action=edit_member&pin=${encodeURIComponent(pin)}`
+        + `&memberId=${encodeURIComponent(memberId)}`
+        + `&name=${encodeURIComponent(document.getElementById("editName").value.trim())}`
+        + `&careOf=${encodeURIComponent(document.getElementById("editCareOf").value.trim())}`
+        + `&designation=${encodeURIComponent(document.getElementById("editDesig").value.trim())}`
+        + `&branch=${encodeURIComponent(document.getElementById("editBranch").value.trim())}`
+        + `&gender=${encodeURIComponent(document.getElementById("editGender").value)}`
+        + `&mobile=${encodeURIComponent(document.getElementById("editMobile").value.trim())}`
+        + `&uid=${encodeURIComponent(document.getElementById("editUid").value.trim())}`
+        + `&dob=${encodeURIComponent(document.getElementById("editDob").value.trim())}`
+        + `&validUpto=${encodeURIComponent(document.getElementById("editValid").value.trim())}`
+        + `&address=${encodeURIComponent(document.getElementById("editAddress").value.trim())}`
+        + `&photoUrl=${encodeURIComponent(document.getElementById("editPhoto").value.trim())}`;
+
+      try {
+        const res = await fetch(url);
+        const data = await res.json();
+        if (data.status === "updated" && data.member) {
+          playBeep("success");
+          alert("✅ Member details update ho gayi hain!");
+          renderMemberCard(data.member);
+        } else {
+          alert("❌ Update failed: " + (data.message || ""));
+        }
+      } catch (e) {
+        alert("⚠️ Network error!");
+      }
+
+      btn.disabled = false;
+      btn.innerText = "💾 Update Details in Sheet";
+    }
+
+    // --- STATUS / REMOVE MEMBER SUB-TAB ---
+    let remSearchTimer = null;
+    function handleRemSearchKey(e) {
+      clearTimeout(remSearchTimer);
+      if (e.key === "Enter") searchForRemoveMember();
+      else remSearchTimer = setTimeout(searchForRemoveMember, 450);
+    }
+
+    async function searchForRemoveMember() {
+      const q = document.getElementById("remSearchInput").value.trim();
+      const box = document.getElementById("remSearchResultsBox");
+      if (q.length < 2) { box.style.display = "none"; return; }
+      box.style.display = "block";
+      box.innerHTML = "<div style='padding:10px; color:#666;'>⏳ Searching...</div>";
+
+      const pin = getAuthSession().pin;
+      try {
+        const res = await fetch(`${SCRIPT_URL}?action=search&query=${encodeURIComponent(q)}&includeInactive=1&pin=${encodeURIComponent(pin)}`);
+        const data = await res.json();
+        if (data.status === "ok" && data.results.length > 0) {
+          box.innerHTML = data.results.map(m => `
+            <div class="search-item" onclick='selectMemberForRemove(${JSON.stringify(m).replace(/'/g, "'")})'>
+              <div>
+                <b>${m.name}</b> <span style="color:#1a237e;">(${m.memberId})</span><br>
+                <small>C/o: ${m.careOf} | ${m.branch} | Status: <b>${m.status}</b></small>
+              </div>
+              <button type="button" class="btn-card-mini" style="background:#c62828;">Select</button>
+            </div>
+          `).join("");
+        } else {
+          box.innerHTML = "<div style='padding:10px; color:#c62828;'>No matching member found.</div>";
+        }
+      } catch (e) {
+        box.innerHTML = "<div style='padding:10px; color:#c62828;'>⚠️ Network Error.</div>";
+      }
+    }
+
+    function selectMemberForRemove(m) {
+      selectedMemberForRemove = m;
+      document.getElementById("remSearchResultsBox").style.display = "none";
+      const box = document.getElementById("remActionBox");
+      box.style.display = "block";
+      document.getElementById("remMemberTitle").innerText = `${m.name} (${m.memberId})`;
+      document.getElementById("remMemberSub").innerText = `C/o: ${m.careOf} | Branch: ${m.branch} | Current Status: ${m.status}`;
+
+      const toggleBtn = document.getElementById("btnToggleStatus");
+      if ((m.status || "").toLowerCase() === "inactive") {
+        toggleBtn.innerText = "▶️ Mark Active Again";
+        toggleBtn.style.background = "#2e7d32";
+        toggleBtn.onclick = () => executeMemberRemove("activate");
+      } else {
+        toggleBtn.innerText = "⏸️ Mark Inactive (Hide from Reports & Scans)";
+        toggleBtn.style.background = "#ef6c00";
+        toggleBtn.onclick = () => executeMemberRemove("deactivate");
+      }
+    }
+
+    async function executeMemberRemove(mode) {
+      if (!selectedMemberForRemove) return;
+      const m = selectedMemberForRemove;
+      const confirmMsg = mode === "delete"
+        ? `⚠️ WARNING: Kya aap ${m.name} (${m.memberId}) ko Google Sheet se PERMANENTLY DELETE karna chahte hain?`
+        : `Kya aap ${m.name} (${m.memberId}) ka status '${mode === "activate" ? "Active" : "Inactive"}' karna chahte hain?`;
+
+      if (!confirm(confirmMsg)) return;
+
+      const pin = getAuthSession().pin;
+      try {
+        const res = await fetch(`${SCRIPT_URL}?action=remove_member&memberId=${encodeURIComponent(m.memberId)}&mode=${encodeURIComponent(mode)}&pin=${encodeURIComponent(pin)}`);
+        const data = await res.json();
+        if (data.status === "ok") {
+          playBeep("success");
+          alert("✅ Sheet update ho gayi hai!");
+          document.getElementById("remActionBox").style.display = "none";
+          document.getElementById("remSearchInput").value = "";
+        } else {
+          alert("❌ Error: " + (data.message || ""));
+        }
+      } catch (e) {
+        alert("⚠️ Network error!");
+      }
+    }
+
+    // --- ATTENDANCE MODE (VOLUNTEER + ADMIN) ---
     async function openAttendanceOrScan() {
-      const pin = localStorage.getItem("church_admin_pin");
-      if (pin) {
+      if (isStaffLoggedIn()) {
         if (isScanning) await stopScanner();
         hideAllSections();
         document.getElementById("attendanceSection").style.display = "block";
@@ -1045,24 +1441,18 @@
     let attSearchTimer = null;
     function handleAttSearchKey(e) {
       clearTimeout(attSearchTimer);
-      if (e.key === "Enter") {
-        searchMembersForAttendance();
-      } else {
-        attSearchTimer = setTimeout(searchMembersForAttendance, 450);
-      }
+      if (e.key === "Enter") searchMembersForAttendance();
+      else attSearchTimer = setTimeout(searchMembersForAttendance, 450);
     }
 
     async function searchMembersForAttendance() {
       const q = document.getElementById("attSearchInput").value.trim();
       const box = document.getElementById("attSearchResultsBox");
-      if (q.length < 2) {
-        box.style.display = "none";
-        return;
-      }
+      if (q.length < 2) { box.style.display = "none"; return; }
       box.style.display = "block";
       box.innerHTML = "<div style='padding:10px; color:#666;'>⏳ Searching...</div>";
 
-      const pin = localStorage.getItem("church_admin_pin");
+      const pin = getAuthSession().pin;
       try {
         const res = await fetch(`${SCRIPT_URL}?action=search&query=${encodeURIComponent(q)}&pin=${encodeURIComponent(pin)}`);
         const data = await res.json();
@@ -1086,7 +1476,7 @@
     }
 
     async function markManualAttendance(memberId, memberName, memberBranch) {
-      const pin = localStorage.getItem("church_admin_pin");
+      const pin = getAuthSession().pin;
       if (!pin) return;
 
       const attProg = getActiveProgramName();
@@ -1107,13 +1497,13 @@
             populateProgramDropdowns([...cachedPrograms, data.program], data.program);
           }
           statusBox.className = "scan-status status-success";
-          statusBox.innerHTML = `✓ PRESENT RECORDED (${data.program})<br>${data.member.name} (${data.member.branch})<br><small>${data.time}</small><br><button class="btn-view-inline" onclick='openCardFromScan(${JSON.stringify(data.member).replace(/'/g, "'")})'>🪪 View Full ID Card</button>`;
+          statusBox.innerHTML = `✓ PRESENT RECORDED (${data.program})<br>${data.member.name} (${data.member.branch})<br><small>${data.time}</small><br><button class="btn-view-inline" onclick='openCardFromScan(${JSON.stringify(data.member).replace(/'/g, "'")})'>🪪 View ID Card</button>`;
           document.getElementById("attSearchInput").value = "";
           document.getElementById("attSearchResultsBox").style.display = "none";
         } else if (data.status === "already_marked") {
           playBeep("warn");
           statusBox.className = "scan-status status-warn";
-          statusBox.innerHTML = `ℹ️ ALREADY PRESENT (${data.program})<br>${data.member.name}<br><small>Marked at: ${data.time}</small><br><button class="btn-view-inline" onclick='openCardFromScan(${JSON.stringify(data.member).replace(/'/g, "'")})'>🪪 View Full ID Card</button>`;
+          statusBox.innerHTML = `ℹ️ ALREADY PRESENT (${data.program})<br>${data.member.name}<br><small>Marked at: ${data.time}</small><br><button class="btn-view-inline" onclick='openCardFromScan(${JSON.stringify(data.member).replace(/'/g, "'")})'>🪪 View ID Card</button>`;
         } else {
           playBeep("warn");
           statusBox.className = "scan-status status-error";
@@ -1141,12 +1531,11 @@
       }
       isScanning = false;
       document.getElementById("scannerSection").style.display = "none";
-      const pin = localStorage.getItem("church_admin_pin");
       if (scanPurpose === "chanda") {
         document.getElementById("chandaSection").style.display = "block";
       } else if (scanPurpose === "lookup") {
         document.getElementById("lookupSection").style.display = "block";
-      } else if (scanPurpose === "attendance" && pin) {
+      } else if (scanPurpose === "attendance" && isStaffLoggedIn()) {
         document.getElementById("attendanceSection").style.display = "block";
       } else {
         document.getElementById("messageBox").style.display = "block";
@@ -1165,8 +1554,7 @@
       } else if (purpose === "lookup") {
         document.getElementById("pageSubTitle").innerText = "Scan QR to View Full Member Details";
       } else {
-        const pin = localStorage.getItem("church_admin_pin");
-        document.getElementById("pageSubTitle").innerText = pin
+        document.getElementById("pageSubTitle").innerText = isStaffLoggedIn()
           ? `Scanning Attendance: ${getActiveProgramName()}`
           : "Live QR Membership Verification";
       }
@@ -1203,11 +1591,11 @@
       statusBox.className = "scan-status";
       statusBox.innerText = "⏳ Fetching ID: " + memberId + "...";
 
-      const pin = localStorage.getItem("church_admin_pin");
-      const action = (scanPurpose === "attendance" && pin) ? "scan" : "get";
+      const pin = getAuthSession().pin;
+      const action = (scanPurpose === "attendance" && isStaffLoggedIn()) ? "scan" : "get";
       const attProg = getActiveProgramName();
 
-      const fetchUrl = `${SCRIPT_URL}?action=${action}&id=${encodeURIComponent(memberId)}&pin=${encodeURIComponent(pin || "")}&program=${encodeURIComponent(attProg)}`;
+      const fetchUrl = `${SCRIPT_URL}?action=${action}&id=${encodeURIComponent(memberId)}&pin=${encodeURIComponent(pin)}&program=${encodeURIComponent(attProg)}`;
 
       try {
         const res = await fetch(fetchUrl);
@@ -1240,11 +1628,11 @@
               populateProgramDropdowns([...cachedPrograms, data.program], data.program);
             }
             statusBox.className = "scan-status status-success";
-            statusBox.innerHTML = `✓ ENTRY RECORDED (${data.program})<br>${data.member.name} (${data.member.branch})<br><small>${data.time}</small><br><button class="btn-view-inline" onclick='openCardFromScan(${JSON.stringify(data.member).replace(/'/g, "'")})'>🪪 View Full ID Card</button>`;
+            statusBox.innerHTML = `✓ ENTRY RECORDED (${data.program})<br>${data.member.name} (${data.member.branch})<br><small>${data.time}</small><br><button class="btn-view-inline" onclick='openCardFromScan(${JSON.stringify(data.member).replace(/'/g, "'")})'>🪪 View ID Card</button>`;
           } else if (data.status === "already_marked") {
             playBeep("warn");
             statusBox.className = "scan-status status-warn";
-            statusBox.innerHTML = `ℹ️ ALREADY RECORDED (${data.program})<br>${data.member.name}<br><small>Marked at: ${data.time}</small><br><button class="btn-view-inline" onclick='openCardFromScan(${JSON.stringify(data.member).replace(/'/g, "'")})'>🪪 View Full ID Card</button>`;
+            statusBox.innerHTML = `ℹ️ ALREADY RECORDED (${data.program})<br>${data.member.name}<br><small>Marked at: ${data.time}</small><br><button class="btn-view-inline" onclick='openCardFromScan(${JSON.stringify(data.member).replace(/'/g, "'")})'>🪪 View ID Card</button>`;
           } else if (data.status === "found") {
             playBeep("success");
             await stopScanner();
@@ -1256,7 +1644,7 @@
           }
         }
       } catch (err) {
-        if (scanPurpose === "attendance" && pin) {
+        if (scanPurpose === "attendance" && isStaffLoggedIn()) {
           playBeep("success");
           enqueueOfflineRequest({
             type: "attendance",
@@ -1281,9 +1669,12 @@
       renderMemberCard(memberObj);
     }
 
-    // --- LIVE ADMIN REPORT & CHARTS ---
+    // --- LIVE ADMIN REPORT & CHARTS (ADMIN ONLY) ---
     async function openReportMode() {
-      if (!ensureAdmin()) return;
+      if (!isAdminLoggedIn()) {
+        alert("Report sirf Admin ke liye hai!");
+        return;
+      }
       if (isScanning) await stopScanner();
       hideAllSections();
       document.getElementById("reportSection").style.display = "block";
@@ -1295,7 +1686,7 @@
       const box = document.getElementById("reportContentBox");
       box.innerHTML = "<div class='loader'>⏳ Calculating live report...</div>";
 
-      const pin = localStorage.getItem("church_admin_pin");
+      const pin = getAuthSession().pin;
       const selectedProg = document.getElementById("reportProgramSelect").value || getActiveProgramName();
 
       try {
@@ -1572,7 +1963,7 @@
     }
 
     async function quickPresentFromReport(btnEl, memberId, name, branch) {
-      const pin = localStorage.getItem("church_admin_pin");
+      const pin = getAuthSession().pin;
       const prog = document.getElementById("reportProgramSelect").value;
       if (!prog || prog === "ALL") {
         alert("Pehle upar dropdown se kisi ek specific Program ko select karein (All Programs mein direct mark nahi hoga).");
@@ -1745,9 +2136,12 @@
       });
     }
 
-    // --- ADMIN FULL ID LOOKUP MODE ---
+    // --- ADMIN FULL ID LOOKUP MODE (ADMIN ONLY) ---
     async function openLookupMode() {
-      if (!ensureAdmin()) return;
+      if (!isAdminLoggedIn()) {
+        alert("Full ID Card lookup sirf Admin ke liye hai!");
+        return;
+      }
       if (isScanning) await stopScanner();
       hideAllSections();
       document.getElementById("lookupSection").style.display = "block";
@@ -1757,24 +2151,18 @@
     let lookupTimer = null;
     function handleLookupKey(e) {
       clearTimeout(lookupTimer);
-      if (e.key === "Enter") {
-        searchForFullCard();
-      } else {
-        lookupTimer = setTimeout(searchForFullCard, 500);
-      }
+      if (e.key === "Enter") searchForFullCard();
+      else lookupTimer = setTimeout(searchForFullCard, 500);
     }
 
     async function searchForFullCard() {
       const q = document.getElementById("lookupSearchInput").value.trim();
       const box = document.getElementById("lookupResultsBox");
-      if (q.length < 2) {
-        box.style.display = "none";
-        return;
-      }
+      if (q.length < 2) { box.style.display = "none"; return; }
       box.style.display = "block";
       box.innerHTML = "<div style='padding:10px; color:#666;'>⏳ Searching...</div>";
 
-      const pin = localStorage.getItem("church_admin_pin");
+      const pin = getAuthSession().pin;
       try {
         const res = await fetch(`${SCRIPT_URL}?action=search&query=${encodeURIComponent(q)}&pin=${encodeURIComponent(pin)}`);
         const data = await res.json();
@@ -1802,7 +2190,7 @@
       document.getElementById("messageBox").style.display = "block";
       document.getElementById("messageBox").innerText = "⏳ Loading Full Member Card...";
 
-      const pin = localStorage.getItem("church_admin_pin") || "";
+      const pin = getAuthSession().pin;
       try {
         const res = await fetch(`${SCRIPT_URL}?action=get&id=${encodeURIComponent(memberId)}&pin=${encodeURIComponent(pin)}`);
         const data = await res.json();
@@ -1816,9 +2204,12 @@
       }
     }
 
-    // --- DONATION & CONNECTED FAMILY TREE LOGIC ---
+    // --- DONATION & CONNECTED FAMILY TREE LOGIC (VOLUNTEER + ADMIN) ---
     async function openChandaMode() {
-      if (!ensureAdmin()) return;
+      if (!isStaffLoggedIn()) {
+        alert("Pehle Volunteer ya Admin PIN se Login karein!");
+        return;
+      }
       if (isScanning) await stopScanner();
       hideAllSections();
       document.getElementById("chandaSection").style.display = "block";
@@ -1830,24 +2221,18 @@
     let searchTimer = null;
     function handleSearchKey(e) {
       clearTimeout(searchTimer);
-      if (e.key === "Enter") {
-        searchMembers();
-      } else {
-        searchTimer = setTimeout(searchMembers, 500);
-      }
+      if (e.key === "Enter") searchMembers();
+      else searchTimer = setTimeout(searchMembers, 500);
     }
 
     async function searchMembers() {
       const q = document.getElementById("memberSearchInput").value.trim();
       const box = document.getElementById("searchResultsBox");
-      if (q.length < 2) {
-        box.style.display = "none";
-        return;
-      }
+      if (q.length < 2) { box.style.display = "none"; return; }
       box.style.display = "block";
       box.innerHTML = "<div style='padding:10px; color:#666;'>⏳ Searching...</div>";
 
-      const pin = localStorage.getItem("church_admin_pin");
+      const pin = getAuthSession().pin;
       try {
         const res = await fetch(`${SCRIPT_URL}?action=search&query=${encodeURIComponent(q)}&pin=${encodeURIComponent(pin)}`);
         const data = await res.json();
@@ -1916,24 +2301,18 @@
     let extraFamTimer = null;
     function handleExtraFamilyKey(e) {
       clearTimeout(extraFamTimer);
-      if (e.key === "Enter") {
-        searchExtraFamilyMember();
-      } else {
-        extraFamTimer = setTimeout(searchExtraFamilyMember, 450);
-      }
+      if (e.key === "Enter") searchExtraFamilyMember();
+      else extraFamTimer = setTimeout(searchExtraFamilyMember, 450);
     }
 
     async function searchExtraFamilyMember() {
       const q = document.getElementById("extraFamilySearchInput").value.trim();
       const box = document.getElementById("extraFamilyResultsBox");
-      if (q.length < 2) {
-        box.style.display = "none";
-        return;
-      }
+      if (q.length < 2) { box.style.display = "none"; return; }
       box.style.display = "block";
       box.innerHTML = "<div style='padding:8px; font-size:12px; color:#666;'>⏳ Searching...</div>";
 
-      const pin = localStorage.getItem("church_admin_pin");
+      const pin = getAuthSession().pin;
       try {
         const res = await fetch(`${SCRIPT_URL}?action=search&query=${encodeURIComponent(q)}&pin=${encodeURIComponent(pin)}`);
         const data = await res.json();
@@ -1989,7 +2368,7 @@
 
       document.getElementById("paymentFields").style.display = "block";
 
-      const pin = localStorage.getItem("church_admin_pin");
+      const pin = getAuthSession().pin;
       const familyBox = document.getElementById("familyChainBox");
 
       if (contribEntryMode === "family") {
@@ -2137,7 +2516,7 @@
       btn.disabled = true;
       btn.innerText = "⏳ Saving Receipt...";
 
-      const pin = localStorage.getItem("church_admin_pin");
+      const pin = getAuthSession().pin;
       const url = `${SCRIPT_URL}?action=contribute&pin=${encodeURIComponent(pin)}`
         + `&program=${encodeURIComponent(program)}`
         + `&memberId=${encodeURIComponent(selectedMemberForChanda.memberId)}`
@@ -2333,7 +2712,7 @@
 
     window.onload = async function() {
       populateProgramDropdowns(["Sunday Service"], "Sunday Service");
-      updateAdminUI();
+      updateRoleUI();
       updateOfflineBanner();
       syncOfflineQueue();
       fetchProgramsFromServer();
@@ -2342,7 +2721,7 @@
       const urlId = params.get("id");
       if (urlId) {
         document.getElementById("messageBox").innerText = "⏳ Fetching Member Details...";
-        const pin = localStorage.getItem("church_admin_pin") || "";
+        const pin = getAuthSession().pin;
         try {
           const res = await fetch(`${SCRIPT_URL}?action=get&id=${encodeURIComponent(urlId)}&pin=${encodeURIComponent(pin)}`);
           const data = await res.json();
