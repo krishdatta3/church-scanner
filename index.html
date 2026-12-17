@@ -33,18 +33,31 @@
       flex-wrap: nowrap;
       justify-content: space-between;
       align-items: center;
-      gap: 4px;
+      gap: 5px;
       margin-bottom: 10px;
       width: 100%;
     }
     .btn-mode {
       flex: 1;
+      min-width: 0;
       background: #1a237e; color: #fff; border: none;
-      padding: 8px 2px; border-radius: 14px;
-      font-size: 10.5px; font-weight: 700; cursor: pointer;
+      padding: 9px 4px; border-radius: 16px;
+      font-size: 13.5px; font-weight: 700; cursor: pointer;
       white-space: nowrap;
-      text-align: center;
-      transition: transform 0.12s ease, opacity 0.15s ease;
+      display: flex; align-items: center; justify-content: center; gap: 4px;
+      transition: flex 0.25s ease, padding 0.25s ease, background 0.2s ease;
+    }
+    .btn-mode .tab-lbl {
+      display: none;
+      font-size: 11.5px;
+    }
+    .btn-mode.active-tab {
+      flex: 2.3;
+      padding: 9px 10px;
+      box-shadow: 0 3px 8px rgba(0,0,0,0.18);
+    }
+    .btn-mode.active-tab .tab-lbl {
+      display: inline;
     }
     .btn-mode:hover { opacity: 0.92; }
     .btn-mode.active-admin { background: #2e7d32; }
@@ -427,6 +440,8 @@
         font-size: 13px;
         border-radius: 16px;
       }
+      .btn-mode .tab-lbl { display: inline; font-size: 13px; }
+      .btn-mode.active-tab { flex: 1; }
       .btn-pill {
         padding: 10px 8px;
         font-size: 12.5px;
@@ -515,12 +530,12 @@
 
   <div class="card">
     <div class="top-bar">
-      <button class="btn-mode" id="scanToggleBtn" onclick="openAttendanceOrScan()">📷 Scan</button>
-      <button class="btn-mode btn-chanda" id="chandaModeBtn" onclick="openChandaMode()">💰 Donation</button>
-      <button class="btn-mode btn-manage" id="manageModeBtn" onclick="openManageMode()">⚙️ Manage</button>
-      <button class="btn-mode btn-lookup" id="lookupModeBtn" onclick="openLookupMode()">🪪 Card</button>
-      <button class="btn-mode btn-report" id="reportModeBtn" onclick="openReportMode()">📊 Report</button>
-      <button class="btn-mode" id="authBtn" onclick="handleAuthClick()">🔒 Login</button>
+      <button class="btn-mode active-tab" id="scanToggleBtn" onclick="openAttendanceOrScan()"><span class="tab-ico">📷</span><span class="tab-lbl">Scan</span></button>
+      <button class="btn-mode btn-chanda" id="chandaModeBtn" onclick="openChandaMode()"><span class="tab-ico">💰</span><span class="tab-lbl">Donation</span></button>
+      <button class="btn-mode btn-manage" id="manageModeBtn" onclick="openManageMode()"><span class="tab-ico">⚙️</span><span class="tab-lbl">Manage</span></button>
+      <button class="btn-mode btn-lookup" id="lookupModeBtn" onclick="openLookupMode()"><span class="tab-ico">🪪</span><span class="tab-lbl">Card</span></button>
+      <button class="btn-mode btn-report" id="reportModeBtn" onclick="openReportMode()"><span class="tab-ico">📊</span><span class="tab-lbl">Report</span></button>
+      <button class="btn-mode" id="authBtn" onclick="handleAuthClick()"><span class="tab-ico">🔒</span><span class="tab-lbl">Login</span></button>
     </div>
 
     <div id="roleBanner" class="role-banner"></div>
@@ -1139,11 +1154,19 @@
       return (s.pin && s.role === "admin");
     }
 
+    function setActiveTopTab(btnId) {
+      ["scanToggleBtn", "chandaModeBtn", "manageModeBtn", "lookupModeBtn", "reportModeBtn", "authBtn"].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.classList.toggle("active-tab", id === btnId);
+      });
+    }
+
     function forceLogoutLocal() {
       localStorage.removeItem("church_staff_pin");
       localStorage.removeItem("church_staff_role");
       localStorage.removeItem("church_staff_name");
       updateRoleUI();
+      setActiveTopTab("scanToggleBtn");
       hideAllSections();
       document.getElementById("pageSubTitle").innerText = "Digital Membership Verification";
       document.getElementById("messageBox").style.display = "block";
@@ -1166,36 +1189,37 @@
 
       if (blocked) {
         authBtn.style.display = "none";
-        scanBtn.innerText = "📷 Scan";
+        scanBtn.innerHTML = '<span class="tab-ico">📷</span><span class="tab-lbl">Scan</span>';
         chandaBtn.style.display = "none";
         manageBtn.style.display = "none";
         lookupBtn.style.display = "none";
         reportBtn.style.display = "none";
         banner.style.display = "none";
         blockedBanner.style.display = "block";
+        setActiveTopTab("scanToggleBtn");
         return;
       }
 
       blockedBanner.style.display = "none";
-      authBtn.style.display = "block";
+      authBtn.style.display = "flex";
 
       if (session.role === "admin" && session.pin) {
-        authBtn.innerText = "🔓 Admin";
+        authBtn.innerHTML = '<span class="tab-ico">🔓</span><span class="tab-lbl">Admin</span>';
         authBtn.classList.add("active-admin");
-        scanBtn.innerText = "📋 Attend";
-        chandaBtn.style.display = "block";
-        manageBtn.style.display = "block";
-        lookupBtn.style.display = "block";
-        reportBtn.style.display = "block";
+        scanBtn.innerHTML = '<span class="tab-ico">📋</span><span class="tab-lbl">Attend</span>';
+        chandaBtn.style.display = "flex";
+        manageBtn.style.display = "flex";
+        lookupBtn.style.display = "flex";
+        reportBtn.style.display = "flex";
 
         banner.style.display = "block";
         banner.className = "role-banner role-admin";
         banner.innerText = `🛡️ Logged in as: ${session.name} (ADMIN)`;
       } else if (session.role === "volunteer" && session.pin) {
-        authBtn.innerText = "🟠 Vol.";
+        authBtn.innerHTML = '<span class="tab-ico">🟠</span><span class="tab-lbl">Vol.</span>';
         authBtn.classList.add("active-vol");
-        scanBtn.innerText = "📋 Attend";
-        chandaBtn.style.display = "block";
+        scanBtn.innerHTML = '<span class="tab-ico">📋</span><span class="tab-lbl">Attend</span>';
+        chandaBtn.style.display = "flex";
         manageBtn.style.display = "none";
         lookupBtn.style.display = "none";
         reportBtn.style.display = "none";
@@ -1204,8 +1228,8 @@
         banner.className = "role-banner role-vol";
         banner.innerText = `🤝 Logged in as: ${session.name} (VOLUNTEER)`;
       } else {
-        authBtn.innerText = "🔒 Login";
-        scanBtn.innerText = "📷 Scan";
+        authBtn.innerHTML = '<span class="tab-ico">🔒</span><span class="tab-lbl">Login</span>';
+        scanBtn.innerHTML = '<span class="tab-ico">📷</span><span class="tab-lbl">Scan</span>';
         chandaBtn.style.display = "none";
         manageBtn.style.display = "none";
         lookupBtn.style.display = "none";
@@ -1219,6 +1243,7 @@
 
       const session = getAuthSession();
       if (session.role === "admin" || session.role === "volunteer") {
+        setActiveTopTab("authBtn");
         if (confirm(`Logout karein (${session.name} - ${session.role.toUpperCase()})?`)) {
           forceLogoutLocal();
         }
@@ -1230,7 +1255,7 @@
 
       const enteredPin = input.trim();
       const authBtn = document.getElementById("authBtn");
-      authBtn.innerText = "⏳...";
+      authBtn.innerHTML = '<span class="tab-ico">⏳</span><span class="tab-lbl">...</span>';
 
       const deviceId = getOrCreateDeviceId();
       const deviceInfo = getDeviceSummary();
@@ -1251,6 +1276,7 @@
           localStorage.setItem("church_staff_role", data.role);
           localStorage.setItem("church_staff_name", data.userName || "Staff");
           updateRoleUI();
+          setActiveTopTab("authBtn");
           fetchProgramsFromServer();
           alert(`✅ Welcome ${data.userName} (${data.role.toUpperCase()})!`);
         } else if (data.status === "blocked") {
@@ -1498,6 +1524,7 @@
       }
       if (isScanning) await stopScanner();
       hideAllSections();
+      setActiveTopTab("manageModeBtn");
       document.getElementById("manageSection").style.display = "block";
       document.getElementById("pageSubTitle").innerText = "Admin Management Panel";
       switchManageSubTab("add");
@@ -2071,6 +2098,7 @@
       if (isStaffLoggedIn()) {
         if (isScanning) await stopScanner();
         hideAllSections();
+        setActiveTopTab("scanToggleBtn");
         document.getElementById("attendanceSection").style.display = "block";
         document.getElementById("pageSubTitle").innerText = "Program Attendance (Search or QR)";
       } else {
@@ -2179,12 +2207,16 @@
       isScanning = false;
       document.getElementById("scannerSection").style.display = "none";
       if (scanPurpose === "chanda") {
+        setActiveTopTab("chandaModeBtn");
         document.getElementById("chandaSection").style.display = "block";
       } else if (scanPurpose === "lookup") {
+        setActiveTopTab("lookupModeBtn");
         document.getElementById("lookupSection").style.display = "block";
       } else if (scanPurpose === "attendance" && isStaffLoggedIn()) {
+        setActiveTopTab("scanToggleBtn");
         document.getElementById("attendanceSection").style.display = "block";
       } else {
+        setActiveTopTab("scanToggleBtn");
         document.getElementById("messageBox").style.display = "block";
       }
     }
@@ -2194,6 +2226,10 @@
       if (isScanning) await stopScanner();
 
       hideAllSections();
+      if (purpose === "chanda") setActiveTopTab("chandaModeBtn");
+      else if (purpose === "lookup") setActiveTopTab("lookupModeBtn");
+      else setActiveTopTab("scanToggleBtn");
+
       document.getElementById("scannerSection").style.display = "block";
 
       if (purpose === "chanda") {
@@ -2332,6 +2368,7 @@
       }
       if (isScanning) await stopScanner();
       hideAllSections();
+      setActiveTopTab("reportModeBtn");
       document.getElementById("reportSection").style.display = "block";
       document.getElementById("pageSubTitle").innerText = "Live Program Summary Report";
       loadProgramReport();
@@ -2801,6 +2838,7 @@
       }
       if (isScanning) await stopScanner();
       hideAllSections();
+      setActiveTopTab("lookupModeBtn");
       document.getElementById("lookupSection").style.display = "block";
       document.getElementById("pageSubTitle").innerText = "Admin Member Full Details Lookup";
     }
@@ -2869,6 +2907,7 @@
       }
       if (isScanning) await stopScanner();
       hideAllSections();
+      setActiveTopTab("chandaModeBtn");
       document.getElementById("chandaSection").style.display = "block";
       document.getElementById("pageSubTitle").innerText = contribEntryMode === "family"
         ? "Family-wise Donation Entry"
