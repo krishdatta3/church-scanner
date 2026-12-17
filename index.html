@@ -13,6 +13,8 @@
   <script src="https://unpkg.com/html5-qrcode" type="text/javascript"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.31/jspdf.plugin.autotable.min.js"></script>
   <style>
     * { box-sizing: border-box; }
     body {
@@ -875,6 +877,11 @@
           <select id="reportProgramSelect" class="form-control" onchange="loadProgramReport()"></select>
           <button class="btn-small" style="background:#6a1b9a;" onclick="loadProgramReport()">🔄</button>
         </div>
+      </div>
+
+      <div style="display:flex; gap:8px; margin-bottom:12px;">
+        <button type="button" class="btn-submit" style="flex:1; background:#c62828; font-size:13px; padding:10px;" onclick="exportProgramReportPDF()">📄 Export PDF Report</button>
+        <button type="button" class="btn-submit" style="flex:1; background:#455a64; font-size:13px; padding:10px;" onclick="archiveCurrentProgram()">📦 Archive & Clear</button>
       </div>
 
       <div id="reportContentBox">
@@ -2494,6 +2501,125 @@
         }
       } catch (e) {
         box.innerHTML = "<div class='loader' style='color:#c62828;'>⚠️ Network Error!</div>";
+      }
+    }
+
+    // --- EXPORT LIVE REPORT TO BRANDED PDF ---
+    function exportProgramReportPDF() {
+      if (!currentReportData) {
+        alert("Pehle report load hone dein!");
+        return;
+      }
+      const { jsPDF } = window.jspdf;
+      const doc = new jsPDF();
+      const r = currentReportData;
+      const todayStr = new Date().toLocaleDateString("en-GB");
+
+      // Header
+      doc.setFillColor(26, 35, 126);
+      doc.rect(0, 0, 210, 28, "F");
+      doc.setTextColor(255, 255, 255);
+      doc.setFontSize(13);
+      doc.setFont(undefined, "bold");
+      doc.text("ALL INDIA ETERNAL LIVING LIGHT CHURCH FOUNDATION", 105, 12, { align: "center" });
+      doc.setFontSize(10);
+      doc.setFont(undefined, "normal");
+      doc.text(`Program Report: ${r.program}  |  Generated: ${todayStr}`, 105, 21, { align: "center" });
+
+      // Summary Boxes
+      doc.setTextColor(20, 20, 20);
+      doc.setFontSize(11);
+      doc.setFont(undefined, "bold");
+      doc.text("1. Attendance Summary", 14, 38);
+      doc.setFont(undefined, "normal");
+      doc.setFontSize(10);
+      doc.text(`Total Present: ${r.attendance.total} / ${r.totalActiveMembers || 0}  (Pastors: ${r.attendance.pastors}, Members: ${r.attendance.members})`, 14, 45);
+
+      doc.setFont(undefined, "bold");
+      doc.setFontSize(11);
+      doc.text("2. Donation Summary", 14, 56);
+      doc.setFont(undefined, "normal");
+      doc.setFontSize(10);
+      doc.text(`Total Collected: Rs. ${r.chanda.totalAmount}  |  Receipts: ${r.chanda.receiptsCount}  (Cash: Rs. ${r.chanda.cashAmount}, Online: Rs. ${r.chanda.onlineAmount})`, 14, 63);
+
+      // Attendance Table
+      const attRows = (r.attendance.presentList || []).map((p, idx) => [
+        idx + 1, p.memberId, p.name, p.careOf, p.branch, p.time
+      ]);
+      doc.autoTable({
+        startY: 72,
+        head: [["#", "Member ID", "Name", "Care of", "Branch", "Time"]],
+        body: attRows.length ? attRows : [["-", "-", "No attendance recorded", "-", "-", "-"]],
+        theme: "grid",
+        headStyles: { fillColor: [26, 35, 126] },
+        styles: { fontSize: 8.5 }
+      });
+
+      // Donation Table
+      const nextY = doc.lastAutoTable.finalY + 12;
+      doc.setFont(undefined, "bold");
+      doc.setFontSize(11);
+      doc.text("3. Donation Receipts", 14, nextY);
+
+      const paidRows = (r.chanda.paidList || []).map((c, idx) => [
+        idx + 1, c.receiptNo, c.memberId, c.name, c.branch, `Rs. ${c.amount}`, c.mode
+      ]);
+      doc.autoTable({
+        startY: nextY + 5,
+        head: [["#", "Receipt", "ID", "Name", "Branch", "Amount", "Mode"]],
+        body: paidRows.length ? paidRows : [["-", "-", "-", "No donations recorded", "-", "-", "-"]],
+        theme: "grid",
+        headStyles: { fillColor: [46, 125, 50] },
+        styles: { fontSize: 8.5 }
+      });
+
+      const safeName = r.program.replace(/[^a-zA-Z0-9]/g, "_");
+      doc.save(`ELLC_Report_${safeName}_${todayStr.replace(/\//g, "-")}.pdf`);
+    }
+
+    // --- ARCHIVE & CLEAR SELECTED PROGRAM TO BACKUP TABS ---
+    async function archiveCurrentProgram() {
+      const selectedProg = document.getElementById("reportProgramSelect").value;
+      if (!selectedProg || selectedProg === "ALL") {
+        alert("Pehle dropdown se kisi ek specific Program ko select karein (Combined/All archive nahi ho sakta).");
+        return;
+      }
+
+      const step1 = confirm(
+        `📦 ARCHIVE & CLEAR CONFIRMATION\n\n` +
+        `Kya aapne '${selectedProg}' ki PDF Report download kar li hai?\n\n` +
+        `OK dabane par is program ka data:\n` +
+        `• Archived_Attendance aur Archived_Contributions tabs mein safe move ho jayega\n` +
+        `• Main Attendance aur Contributions sheets se clear ho jayega\n` +
+        `• Members aur Pastors sheet par koi asar nahi padega.`
+      );
+      if (!step1) return;
+
+      const typed = prompt(`Confirm karne ke liye type karein: ARCHIVE`);
+      if (!typed || typed.trim().toUpperCase() !== "ARCHIVE") {
+        alert("Archive cancel kar diya gaya.");
+        return;
+      }
+
+      const pin = getAuthSession().pin;
+      try {
+        const res = await fetch(`${SCRIPT_URL}?action=archive_program&program=${encodeURIComponent(selectedProg)}&pin=${encodeURIComponent(pin)}`);
+        const data = await res.json();
+        if (data.status === "ok") {
+          playBeep("success");
+          alert(
+            `✅ '${data.program}' successfully archived!\n\n` +
+            `• Attendance rows moved: ${data.archivedAttendance}\n` +
+            `• Donation rows moved: ${data.archivedContributions}\n\n` +
+            `Data ab Archived tabs mein safe hai aur main sheet clean ho gayi hai.`
+          );
+          await fetchProgramsFromServer();
+          loadProgramReport();
+        } else {
+          alert("⚠️ Error: " + (data.message || "Could not archive program."));
+        }
+      } catch (e) {
+        alert("⚠️ Network Error!");
       }
     }
 
