@@ -30,6 +30,27 @@
       text-align: center; border-top: 6px solid #1a237e;
       transition: max-width 0.25s ease, padding 0.25s ease;
     }
+    .back-bar {
+      display: none;
+      justify-content: flex-start;
+      align-items: center;
+      margin-bottom: 8px;
+      width: 100%;
+    }
+    .btn-smart-back {
+      background: #eceff1;
+      color: #1a237e;
+      border: 1.5px solid #cfd8dc;
+      padding: 6px 14px;
+      border-radius: 14px;
+      font-size: 12.5px;
+      font-weight: 800;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .btn-smart-back:hover { background: #e8eaf6; }
     .top-bar {
       display: flex;
       flex-wrap: nowrap;
@@ -538,6 +559,9 @@
       <button class="btn-mode btn-lookup" id="lookupModeBtn" onclick="openLookupMode()"><span class="tab-ico">🪪</span><span class="tab-lbl">Card</span></button>
       <button class="btn-mode btn-report" id="reportModeBtn" onclick="openReportMode()"><span class="tab-ico">📊</span><span class="tab-lbl">Report</span></button>
       <button class="btn-mode" id="authBtn" onclick="handleAuthClick()"><span class="tab-ico">🔒</span><span class="tab-lbl">Login</span></button>
+    </div>
+    <div id="smartBackBar" class="back-bar">
+      <button type="button" class="btn-smart-back" onclick="goBackOneStep()">← Back</button>
     </div>
 
     <div id="roleBanner" class="role-banner"></div>
@@ -3578,6 +3602,195 @@
           document.getElementById("messageBox").innerText = "⚠️ Network Error! Internet check karein.";
         }
       }
+    };
+    // --- SMART 1-STEP BACK NAVIGATION (BUTTON + PHONE BACK) ---
+    let navHistoryStack = [];
+    let isNavigatingBack = false;
+
+    function updateBackBarVisibility() {
+      const bar = document.getElementById("smartBackBar");
+      if (!bar) return;
+      const receiptOpen = document.getElementById("receiptBox").style.display === "block";
+      const editFormOpen = document.getElementById("editFormFields").style.display === "block";
+      const remBoxOpen = document.getElementById("remActionBox").style.display === "block";
+      const attDrillOpen = document.getElementById("attDrilldownPanel") && document.getElementById("attDrilldownPanel").style.display === "block";
+      const chandaDrillOpen = document.getElementById("contribDrilldownPanel") && document.getElementById("contribDrilldownPanel").style.display === "block";
+
+      const hasSubState = receiptOpen || editFormOpen || remBoxOpen || attDrillOpen || chandaDrillOpen || isScanning;
+      bar.style.display = (navHistoryStack.length > 1 || hasSubState) ? "flex" : "none";
+    }
+
+    function recordNavState(sectionName, subState) {
+      if (isNavigatingBack) return;
+      const key = sectionName + (subState ? ":" + subState : "");
+      const last = navHistoryStack[navHistoryStack.length - 1];
+      if (last !== key) {
+        navHistoryStack.push(key);
+        if (navHistoryStack.length > 20) navHistoryStack.shift();
+        try { window.history.pushState({ appStep: key }, ""); } catch (e) {}
+      }
+      updateBackBarVisibility();
+    }
+
+    function applyNavState(stateKey) {
+      const parts = String(stateKey || "home").split(":");
+      const sec = parts[0];
+      const sub = parts[1] || "";
+
+      isNavigatingBack = true;
+      if (isScanning) {
+        try { html5QrCode.stop(); } catch (e) {}
+        isScanning = false;
+      }
+
+      if (sec === "attendance") {
+        hideAllSections();
+        setActiveTopTab("scanToggleBtn");
+        document.getElementById("attendanceSection").style.display = "block";
+        document.getElementById("pageSubTitle").innerText = "Program Attendance (Search or QR)";
+      } else if (sec === "chanda") {
+        hideAllSections();
+        setActiveTopTab("chandaModeBtn");
+        document.getElementById("chandaSection").style.display = "block";
+        document.getElementById("receiptBox").style.display = "none";
+        document.getElementById("pageSubTitle").innerText = contribEntryMode === "family"
+          ? "Family-wise Donation Entry"
+          : "Individual Donation Entry";
+      } else if (sec === "manage") {
+        hideAllSections();
+        setActiveTopTab("manageModeBtn");
+        document.getElementById("manageSection").style.display = "block";
+        document.getElementById("pageSubTitle").innerText = "Admin Management Panel";
+        if (sub) switchManageSubTab(sub);
+      } else if (sec === "lookup") {
+        hideAllSections();
+        setActiveTopTab("lookupModeBtn");
+        document.getElementById("lookupSection").style.display = "block";
+        document.getElementById("pageSubTitle").innerText = "Admin Member Full Details Lookup";
+      } else if (sec === "report") {
+        hideAllSections();
+        setActiveTopTab("reportModeBtn");
+        document.getElementById("reportSection").style.display = "block";
+        document.getElementById("pageSubTitle").innerText = "Live Program Summary Report";
+      } else {
+        hideAllSections();
+        setActiveTopTab("scanToggleBtn");
+        document.getElementById("messageBox").style.display = "block";
+        document.getElementById("messageBox").innerText = "Scan a QR code to verify membership.";
+        document.getElementById("pageSubTitle").innerText = "Digital Membership Verification";
+      }
+      isNavigatingBack = false;
+      updateBackBarVisibility();
+    }
+
+    async function goBackOneStep() {
+      // 1. If Camera Scanner is open -> close it first
+      if (isScanning) {
+        await stopScanner();
+        updateBackBarVisibility();
+        return;
+      }
+
+      // 2. If Report drilldown list is open -> close it first
+      const attDrill = document.getElementById("attDrilldownPanel");
+      if (attDrill && attDrill.style.display === "block") {
+        attDrill.style.display = "none";
+        updateBackBarVisibility();
+        return;
+      }
+      const conDrill = document.getElementById("contribDrilldownPanel");
+      if (conDrill && conDrill.style.display === "block") {
+        conDrill.style.display = "none";
+        updateBackBarVisibility();
+        return;
+      }
+
+      // 3. If Edit or Status sub-panel is open inside Manage -> close sub-panel first
+      if (document.getElementById("editFormFields").style.display === "block") {
+        document.getElementById("editFormFields").style.display = "none";
+        updateBackBarVisibility();
+        return;
+      }
+      if (document.getElementById("remActionBox").style.display === "block") {
+        document.getElementById("remActionBox").style.display = "none";
+        updateBackBarVisibility();
+        return;
+      }
+
+      // 4. If Donation Receipt is showing -> go back to Donation form
+      if (document.getElementById("receiptBox").style.display === "block") {
+        resetChandaForm();
+        updateBackBarVisibility();
+        return;
+      }
+
+      // 5. Otherwise pop previous tab/section from history stack
+      if (navHistoryStack.length > 1) {
+        navHistoryStack.pop();
+        const prev = navHistoryStack[navHistoryStack.length - 1];
+        applyNavState(prev);
+      } else {
+        applyNavState(isStaffLoggedIn() ? "attendance" : "home");
+      }
+    }
+
+    // Hook phone hardware/swipe back button
+    window.addEventListener("popstate", function() {
+      if (navHistoryStack.length > 1 || isScanning) {
+        goBackOneStep();
+      }
+    });
+
+    // Auto-record tab & sub-tab transitions
+    const _origOpenAtt = openAttendanceOrScan;
+    openAttendanceOrScan = async function() {
+      await _origOpenAtt();
+      if (isStaffLoggedIn()) recordNavState("attendance");
+    };
+    const _origOpenChanda = openChandaMode;
+    openChandaMode = async function() {
+      await _origOpenChanda();
+      recordNavState("chanda");
+    };
+    const _origOpenManage = openManageMode;
+    openManageMode = async function() {
+      await _origOpenManage();
+      recordNavState("manage", "add");
+    };
+    const _origSwitchManage = switchManageSubTab;
+    switchManageSubTab = function(tab) {
+      _origSwitchManage(tab);
+      recordNavState("manage", tab);
+    };
+    const _origOpenLookup = openLookupMode;
+    openLookupMode = async function() {
+      await _origOpenLookup();
+      recordNavState("lookup");
+    };
+    const _origOpenReport = openReportMode;
+    openReportMode = async function() {
+      await _origOpenReport();
+      recordNavState("report");
+    };
+    const _origRenderCard = renderMemberCard;
+    renderMemberCard = function(m) {
+      _origRenderCard(m);
+      recordNavState("card");
+    };
+    const _origShowAttDrill = showAttDrilldownList;
+    showAttDrilldownList = function(type) {
+      _origShowAttDrill(type);
+      updateBackBarVisibility();
+    };
+    const _origShowConDrill = showContribDrilldownList;
+    showContribDrilldownList = function(type) {
+      _origShowConDrill(type);
+      updateBackBarVisibility();
+    };
+    const _origDisplayReceipt = displayGeneratedReceipt;
+    displayGeneratedReceipt = function(r, isOff) {
+      _origDisplayReceipt(r, isOff);
+      updateBackBarVisibility();
     };
   </script>
 </body>
