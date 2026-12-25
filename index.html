@@ -60,6 +60,59 @@
     .btn-smart-back:hover {
       background: #283593;
     }
+
+    /* Custom Login PIN Modal with Show/Hide Toggle */
+    .pin-modal-overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.55);
+      z-index: 10000;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+    .pin-modal-box {
+      background: #ffffff;
+      width: 100%;
+      max-width: 340px;
+      padding: 20px 18px;
+      border-radius: 18px;
+      box-shadow: 0 8px 30px rgba(0,0,0,0.25);
+      text-align: center;
+      border-top: 5px solid #1a237e;
+    }
+    .pin-input-wrap {
+      position: relative;
+      margin: 14px 0 16px;
+    }
+    .pin-input-wrap input {
+      width: 100%;
+      padding: 12px 44px 12px 14px;
+      border: 1.5px solid #cfd8dc;
+      border-radius: 12px;
+      font-size: 18px;
+      font-weight: 700;
+      letter-spacing: 3px;
+      text-align: center;
+      outline: none;
+    }
+    .pin-input-wrap input:focus {
+      border-color: #1a237e;
+    }
+    .btn-eye-toggle {
+      position: absolute;
+      right: 10px;
+      top: 50%;
+      transform: translateY(-50%);
+      background: none;
+      border: none;
+      font-size: 19px;
+      cursor: pointer;
+      padding: 4px;
+      color: #555;
+    }
+
     .top-bar {
       display: flex;
       flex-wrap: nowrap;
@@ -569,6 +622,7 @@
       <button class="btn-mode btn-report" id="reportModeBtn" onclick="openReportMode()"><span class="tab-ico">📊</span><span class="tab-lbl">Report</span></button>
       <button class="btn-mode" id="authBtn" onclick="handleAuthClick()"><span class="tab-ico">🔒</span><span class="tab-lbl">Login</span></button>
     </div>
+
     <div id="smartBackBar" class="back-bar">
       <button type="button" class="btn-smart-back" onclick="goBackOneStep()">← Back</button>
     </div>
@@ -703,7 +757,7 @@
         <div class="form-grid-2 form-grid-desktop-3">
           <div class="form-group">
             <label>
-              Address</label>
+Address</label>
             <input type="text" id="newMemberAddress" class="form-control" placeholder="Village / Post / District...">
           </div>
 
@@ -1020,6 +1074,12 @@
               <tr><td><b>Mode:</b></td><td id="recMode"></td></tr>
             </table>
 
+            <div style="margin-top:10px; padding:8px 10px; background:#f1f8e9; border:1px solid #c5e1a5; border-radius:8px; font-size:10.5px; color:#33691e; text-align:left; line-height:1.45;">
+              <b>Declaration / घोषणा:</b><br>
+              I hereby declare that this donation is made voluntarily out of my own free will, without any force, coercion, or undue pressure.<br>
+              <i>(मैंने यह दान अपनी स्वेच्छा से, बिना किसी दबाव या जोर-जबरदस्ती के दिया है।)</i>
+            </div>
+
             <div id="receiptButtons" class="receipt-actions">
               <button type="button" class="btn-share-wa-direct" id="directWaBtn" style="display:none;" onclick="shareReceiptWhatsApp(true)">📲 Direct Send to Member's WhatsApp</button>
               <button type="button" class="btn-share-wa" onclick="shareReceiptWhatsApp(false)">📤 Share on WhatsApp (Select Contact)</button>
@@ -1059,6 +1119,22 @@
 
           <div id="mStatusBadge"></div>
         </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Custom PIN Login Modal -->
+  <div id="pinLoginModal" class="pin-modal-overlay">
+    <div class="pin-modal-box">
+      <div style="font-size:17px; font-weight:800; color:#1a237e;">🔐 Staff / Admin Login</div>
+      <div style="font-size:12.5px; color:#555; margin-top:4px;">Apna PIN daalein (Hidden by default)</div>
+      <div class="pin-input-wrap">
+        <input type="password" id="pinModalInput" inputmode="numeric" placeholder="••••" onkeyup="if(event.key==='Enter') submitPinFromModal()">
+        <button type="button" class="btn-eye-toggle" id="pinEyeBtn" onclick="togglePinVisibility()" title="Show / Hide PIN">👁️</button>
+      </div>
+      <div style="display:flex; gap:8px;">
+        <button type="button" class="btn-submit" style="background:#78909c; font-size:14px; padding:10px;" onclick="closePinModal()">Cancel</button>
+        <button type="button" class="btn-submit" style="background:#1a237e; font-size:14px; padding:10px;" id="pinSubmitBtn" onclick="submitPinFromModal()">Login</button>
       </div>
     </div>
   </div>
@@ -1278,7 +1354,37 @@
       }
     }
 
-    async function handleAuthClick() {
+    // --- CUSTOM HIDDEN PIN LOGIN MODAL (SHOW/HIDE TOGGLE) ---
+    function openPinModal() {
+      const modal = document.getElementById("pinLoginModal");
+      const inp = document.getElementById("pinModalInput");
+      const eye = document.getElementById("pinEyeBtn");
+      inp.value = "";
+      inp.type = "password";
+      eye.innerText = "👁️";
+      modal.style.display = "flex";
+      setTimeout(() => inp.focus(), 100);
+    }
+
+    function closePinModal() {
+      document.getElementById("pinLoginModal").style.display = "none";
+      document.getElementById("pinModalInput").value = "";
+      updateRoleUI();
+    }
+
+    function togglePinVisibility() {
+      const inp = document.getElementById("pinModalInput");
+      const eye = document.getElementById("pinEyeBtn");
+      if (inp.type === "password") {
+        inp.type = "text";
+        eye.innerText = "🙈";
+      } else {
+        inp.type = "password";
+        eye.innerText = "👁️";
+      }
+    }
+
+    function handleAuthClick() {
       if (isDeviceLocallyBlocked()) return;
 
       const session = getAuthSession();
@@ -1290,10 +1396,21 @@
         return;
       }
 
-      const input = prompt("Staff / Admin PIN daalein:");
-      if (!input || !input.trim()) return;
+      openPinModal();
+    }
 
-      const enteredPin = input.trim();
+    async function submitPinFromModal() {
+      const inp = document.getElementById("pinModalInput");
+      const enteredPin = inp.value.trim();
+      if (!enteredPin) {
+        inp.focus();
+        return;
+      }
+
+      const submitBtn = document.getElementById("pinSubmitBtn");
+      submitBtn.disabled = true;
+      submitBtn.innerText = "⏳ Checking...";
+
       const authBtn = document.getElementById("authBtn");
       authBtn.innerHTML = '<span class="tab-ico">⏳</span><span class="tab-lbl">...</span>';
 
@@ -1309,6 +1426,8 @@
 
         const res = await fetch(url);
         const data = await res.json();
+
+        closePinModal();
 
         if (data.status === "ok" && (data.role === "admin" || data.role === "volunteer")) {
           playBeep("success");
@@ -1332,9 +1451,12 @@
           alert("❌ " + (data.message || "Galat ya Inactive PIN!"));
         }
       } catch (e) {
-        updateRoleUI();
+        closePinModal();
         alert("⚠️ Network Error! PIN verify karne ke liye internet zaroori hai.");
       }
+
+      submitBtn.disabled = false;
+      submitBtn.innerText = "Login";
     }
 
     function setContribEntryMode(mode) {
@@ -1738,7 +1860,7 @@
         + `&name=${encodeURIComponent(name)}`
         + `&role=${encodeURIComponent(role)}`
         + `&newPin=${encodeURIComponent(newPin)}`
-        + `¬es=${encodeURIComponent(notes)}`;
+        + `&notes=${encodeURIComponent(notes)}`;
 
       try {
         const res = await fetch(url);
@@ -2005,6 +2127,7 @@
           document.getElementById("editValid").value = m.validUpto === "N/A" ? "" : m.validUpto;
           document.getElementById("editAddress").value = m.address === "N/A" ? "" : m.address;
           document.getElementById("editPhoto").value = m.photoUrl || "";
+          updateBackBarVisibility();
         }
       } catch (e) {
         alert("Network error!");
@@ -2071,7 +2194,7 @@
         const data = await res.json();
         if (data.status === "ok" && data.results.length > 0) {
           box.innerHTML = data.results.map(m => `
-            <div class="search-item" onclick='selectMemberForRemove(${JSON.stringify(m).replace(/'/g, "'")})'>
+            <div class="search-item" onclick='selectMemberForRemove(${JSON.stringify(m).replace(/'/g, "&#39;")})'>
               <div>
                 <b>${m.name}</b> <span style="color:#1a237e;">(${m.memberId})</span><br>
                 <small>C/o: ${m.careOf} | ${m.branch} | Status: <b>${m.status}</b></small>
@@ -2105,6 +2228,7 @@
         toggleBtn.style.background = "#ef6c00";
         toggleBtn.onclick = () => executeMemberRemove("deactivate");
       }
+      updateBackBarVisibility();
     }
 
     async function executeMemberRemove(mode) {
@@ -2212,13 +2336,13 @@
             populateProgramDropdowns([...cachedPrograms, data.program], data.program);
           }
           statusBox.className = "scan-status status-success";
-          statusBox.innerHTML = `✓ PRESENT RECORDED (${data.program})<br>${data.member.name} (${data.member.branch})<br><small>${data.time}</small><br><button class="btn-view-inline" onclick='openCardFromScan(${JSON.stringify(data.member).replace(/'/g, "'")})'>🪪 View ID Card</button>`;
+          statusBox.innerHTML = `✓ PRESENT RECORDED (${data.program})<br>${data.member.name} (${data.member.branch})<br><small>${data.time}</small><br><button class="btn-view-inline" onclick='openCardFromScan(${JSON.stringify(data.member).replace(/'/g, "&#39;")})'>🪪 View ID Card</button>`;
           document.getElementById("attSearchInput").value = "";
           document.getElementById("attSearchResultsBox").style.display = "none";
         } else if (data.status === "already_marked") {
           playBeep("warn");
           statusBox.className = "scan-status status-warn";
-          statusBox.innerHTML = `ℹ️ ALREADY PRESENT (${data.program})<br>${data.member.name}<br><small>Marked at: ${data.time}</small><br><button class="btn-view-inline" onclick='openCardFromScan(${JSON.stringify(data.member).replace(/'/g, "'")})'>🪪 View ID Card</button>`;
+          statusBox.innerHTML = `ℹ️ ALREADY PRESENT (${data.program})<br>${data.member.name}<br><small>Marked at: ${data.time}</small><br><button class="btn-view-inline" onclick='openCardFromScan(${JSON.stringify(data.member).replace(/'/g, "&#39;")})'>🪪 View ID Card</button>`;
         } else {
           playBeep("warn");
           statusBox.className = "scan-status status-error";
@@ -2294,6 +2418,7 @@
           onScanSuccess
         );
         isScanning = true;
+        updateBackBarVisibility();
       } catch (err) {
         alert("Camera error: " + err);
       }
@@ -2359,11 +2484,11 @@
               populateProgramDropdowns([...cachedPrograms, data.program], data.program);
             }
             statusBox.className = "scan-status status-success";
-            statusBox.innerHTML = `✓ ENTRY RECORDED (${data.program})<br>${data.member.name} (${data.member.branch})<br><small>${data.time}</small><br><button class="btn-view-inline" onclick='openCardFromScan(${JSON.stringify(data.member).replace(/'/g, "'")})'>🪪 View ID Card</button>`;
+            statusBox.innerHTML = `✓ ENTRY RECORDED (${data.program})<br>${data.member.name} (${data.member.branch})<br><small>${data.time}</small><br><button class="btn-view-inline" onclick='openCardFromScan(${JSON.stringify(data.member).replace(/'/g, "&#39;")})'>🪪 View ID Card</button>`;
           } else if (data.status === "already_marked") {
             playBeep("warn");
             statusBox.className = "scan-status status-warn";
-            statusBox.innerHTML = `ℹ️ ALREADY RECORDED (${data.program})<br>${data.member.name}<br><small>Marked at: ${data.time}</small><br><button class="btn-view-inline" onclick='openCardFromScan(${JSON.stringify(data.member).replace(/'/g, "'")})'>🪪 View ID Card</button>`;
+            statusBox.innerHTML = `ℹ️ ALREADY RECORDED (${data.program})<br>${data.member.name}<br><small>Marked at: ${data.time}</small><br><button class="btn-view-inline" onclick='openCardFromScan(${JSON.stringify(data.member).replace(/'/g, "&#39;")})'>🪪 View ID Card</button>`;
           } else if (data.status === "found") {
             playBeep("success");
             await stopScanner();
@@ -2469,7 +2594,7 @@
                 <div class="drill-panel" id="attDrilldownPanel">
                   <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
                     <b id="attDrillPanelTitle" style="font-size:13.5px; color:#1a237e;"></b>
-                    <button type="button" style="background:#eee; border:none; border-radius:8px; padding:3px 8px; font-size:11px; font-weight:700; cursor:pointer;" onclick="document.getElementById('attDrilldownPanel').style.display='none'">✖ Close</button>
+                    <button type="button" style="background:#eee; border:none; border-radius:8px; padding:3px 8px; font-size:11px; font-weight:700; cursor:pointer;" onclick="document.getElementById('attDrilldownPanel').style.display='none'; updateBackBarVisibility();">✖ Close</button>
                   </div>
                   <input type="text" id="attDrillFilterInput" class="form-control" style="padding:7px 10px; font-size:13px;" placeholder="Filter by Name, ID, or Branch..." onkeyup="renderAttDrilldownItems()">
                   <div class="drill-list-scroll" id="attDrillListContainer"></div>
@@ -2513,7 +2638,7 @@
                 <div class="drill-panel" id="contribDrilldownPanel">
                   <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
                     <b id="contribDrillPanelTitle" style="font-size:13.5px; color:#1a237e;"></b>
-                    <button type="button" style="background:#eee; border:none; border-radius:8px; padding:3px 8px; font-size:11px; font-weight:700; cursor:pointer;" onclick="document.getElementById('contribDrilldownPanel').style.display='none'">✖ Close</button>
+                    <button type="button" style="background:#eee; border:none; border-radius:8px; padding:3px 8px; font-size:11px; font-weight:700; cursor:pointer;" onclick="document.getElementById('contribDrilldownPanel').style.display='none'; updateBackBarVisibility();">✖ Close</button>
                   </div>
                   <input type="text" id="contribDrillFilterInput" class="form-control" style="padding:7px 10px; font-size:13px;" placeholder="Filter by Name, ID, or Branch..." onkeyup="renderContribDrilldownItems()">
                   <div class="drill-list-scroll" id="contribDrillListContainer"></div>
@@ -2548,7 +2673,6 @@
       const r = currentReportData;
       const todayStr = new Date().toLocaleDateString("en-GB");
 
-      // Header
       doc.setFillColor(26, 35, 126);
       doc.rect(0, 0, 210, 28, "F");
       doc.setTextColor(255, 255, 255);
@@ -2559,7 +2683,6 @@
       doc.setFont(undefined, "normal");
       doc.text(`Program Report: ${r.program}  |  Generated: ${todayStr}`, 105, 21, { align: "center" });
 
-      // Summary Boxes
       doc.setTextColor(20, 20, 20);
       doc.setFontSize(11);
       doc.setFont(undefined, "bold");
@@ -2575,7 +2698,6 @@
       doc.setFontSize(10);
       doc.text(`Total Collected: Rs. ${r.chanda.totalAmount}  |  Receipts: ${r.chanda.receiptsCount}  (Cash: Rs. ${r.chanda.cashAmount}, Online: Rs. ${r.chanda.onlineAmount})`, 14, 63);
 
-      // Attendance Table
       const attRows = (r.attendance.presentList || []).map((p, idx) => [
         idx + 1, p.memberId, p.name, p.careOf, p.branch, p.time
       ]);
@@ -2588,7 +2710,6 @@
         styles: { fontSize: 8.5 }
       });
 
-      // Donation Table
       const nextY = doc.lastAutoTable.finalY + 12;
       doc.setFont(undefined, "bold");
       doc.setFontSize(11);
@@ -3095,7 +3216,7 @@
         if (data.status === "ok" && data.results.length > 0) {
           box.innerHTML = data.results.map(m => `
             <div class="search-item">
-              <div style="flex:1;" onclick='selectMemberForContribution(${JSON.stringify(m).replace(/'/g, "'")})'>
+              <div style="flex:1;" onclick='selectMemberForContribution(${JSON.stringify(m).replace(/'/g, "&#39;")})'>
                 <b>${m.name}</b> <span style="color:#1a237e;">(${m.memberId})</span><br>
                 <small>C/o: ${m.careOf} | Branch: ${m.branch}</small>
               </div>
@@ -3174,7 +3295,7 @@
 
         if (data.status === "ok" && data.results.length > 0) {
           box.innerHTML = data.results.map(m => `
-            <div class="search-item" style="padding:7px 8px; font-size:12.5px;" onclick='addMemberToFamilyList(${JSON.stringify(m).replace(/'/g, "'")})'>
+            <div class="search-item" style="padding:7px 8px; font-size:12.5px;" onclick='addMemberToFamilyList(${JSON.stringify(m).replace(/'/g, "&#39;")})'>
               <div>
                 <b>${m.name}</b> (${m.memberId})<br>
                 <small>C/o: ${m.careOf} | ${m.branch}</small>
@@ -3466,6 +3587,7 @@
         + `*Branch:* ${branch}\n`
         + `*Mode:* ${mode}\n`
         + `----------------------------------\n`
+        + `_Declaration: This donation is given voluntarily without any force or pressure. (मैंने यह दान अपनी स्वेच्छा से बिना किसी दबाव के दिया है।)_\n`
         + `Thank you for your donation! God bless you. 🙏`;
 
       const phone = (isDirectToMember && lastReceiptData) ? getCleanIndianPhone(lastReceiptData.mobile) : "";
@@ -3574,45 +3696,7 @@
       }
     }
 
-    window.onload = async function() {
-      const devId = getOrCreateDeviceId();
-      const ipAddr = await fetchPublicIpAddress();
-      populateProgramDropdowns(["Sunday Service"], "Sunday Service");
-      updateRoleUI();
-      updateOfflineBanner();
-      syncOfflineQueue();
-
-      if (isDeviceLocallyBlocked()) {
-        try {
-          const chkRes = await fetch(`${SCRIPT_URL}?action=check_block_status&deviceId=${encodeURIComponent(devId)}&ip=${encodeURIComponent(ipAddr)}`);
-          const chkData = await chkRes.json();
-          if (chkData.status === "ok" && !chkData.blocked) {
-            setDeviceBlockedState(false);
-          }
-        } catch (e) {}
-      } else {
-        fetchProgramsFromServer();
-      }
-
-      const params = new URLSearchParams(window.location.search);
-      const urlId = params.get("id");
-      if (urlId) {
-        document.getElementById("messageBox").innerText = "⏳ Fetching Member Details...";
-        const pin = getAuthSession().pin;
-        try {
-          const res = await fetch(`${SCRIPT_URL}?action=get&id=${encodeURIComponent(urlId)}&pin=${encodeURIComponent(pin)}`);
-          const data = await res.json();
-          if (data.status === "found") {
-            renderMemberCard(data.member);
-          } else {
-            document.getElementById("messageBox").innerText = "❌ Record Not Found / Inactive";
-          }
-        } catch (e) {
-          document.getElementById("messageBox").innerText = "⚠️ Network Error! Internet check karein.";
-        }
-      }
-    };
-    // --- SMART 1-STEP BACK NAVIGATION (BUTTON + PHONE BACK) ---
+    // --- SMART 1-STEP BACK NAVIGATION (FLOATING BUTTON + PHONE BACK) ---
     let navHistoryStack = [];
     let isNavigatingBack = false;
 
@@ -3693,14 +3777,12 @@
     }
 
     async function goBackOneStep() {
-      // 1. If Camera Scanner is open -> close it first
       if (isScanning) {
         await stopScanner();
         updateBackBarVisibility();
         return;
       }
 
-      // 2. If Report drilldown list is open -> close it first
       const attDrill = document.getElementById("attDrilldownPanel");
       if (attDrill && attDrill.style.display === "block") {
         attDrill.style.display = "none";
@@ -3714,7 +3796,6 @@
         return;
       }
 
-      // 3. If Edit or Status sub-panel is open inside Manage -> close sub-panel first
       if (document.getElementById("editFormFields").style.display === "block") {
         document.getElementById("editFormFields").style.display = "none";
         updateBackBarVisibility();
@@ -3726,14 +3807,12 @@
         return;
       }
 
-      // 4. If Donation Receipt is showing -> go back to Donation form
       if (document.getElementById("receiptBox").style.display === "block") {
         resetChandaForm();
         updateBackBarVisibility();
         return;
       }
 
-      // 5. Otherwise pop previous tab/section from history stack
       if (navHistoryStack.length > 1) {
         navHistoryStack.pop();
         const prev = navHistoryStack[navHistoryStack.length - 1];
@@ -3743,14 +3822,12 @@
       }
     }
 
-    // Hook phone hardware/swipe back button
     window.addEventListener("popstate", function() {
       if (navHistoryStack.length > 1 || isScanning) {
         goBackOneStep();
       }
     });
 
-    // Auto-record tab & sub-tab transitions
     const _origOpenAtt = openAttendanceOrScan;
     openAttendanceOrScan = async function() {
       await _origOpenAtt();
@@ -3800,6 +3877,45 @@
     displayGeneratedReceipt = function(r, isOff) {
       _origDisplayReceipt(r, isOff);
       updateBackBarVisibility();
+    };
+
+    window.onload = async function() {
+      const devId = getOrCreateDeviceId();
+      const ipAddr = await fetchPublicIpAddress();
+      populateProgramDropdowns(["Sunday Service"], "Sunday Service");
+      updateRoleUI();
+      updateOfflineBanner();
+      syncOfflineQueue();
+
+      if (isDeviceLocallyBlocked()) {
+        try {
+          const chkRes = await fetch(`${SCRIPT_URL}?action=check_block_status&deviceId=${encodeURIComponent(devId)}&ip=${encodeURIComponent(ipAddr)}`);
+          const chkData = await chkRes.json();
+          if (chkData.status === "ok" && !chkData.blocked) {
+            setDeviceBlockedState(false);
+          }
+        } catch (e) {}
+      } else {
+        fetchProgramsFromServer();
+      }
+
+      const params = new URLSearchParams(window.location.search);
+      const urlId = params.get("id");
+      if (urlId) {
+        document.getElementById("messageBox").innerText = "⏳ Fetching Member Details...";
+        const pin = getAuthSession().pin;
+        try {
+          const res = await fetch(`${SCRIPT_URL}?action=get&id=${encodeURIComponent(urlId)}&pin=${encodeURIComponent(pin)}`);
+          const data = await res.json();
+          if (data.status === "found") {
+            renderMemberCard(data.member);
+          } else {
+            document.getElementById("messageBox").innerText = "❌ Record Not Found / Inactive";
+          }
+        } catch (e) {
+          document.getElementById("messageBox").innerText = "⚠️ Network Error! Internet check karein.";
+        }
+      }
     };
   </script>
 </body>
