@@ -609,6 +609,51 @@
         align-items: start;
       }
     }
+        /* --- Active Tab Glow & Inactive Fade Effect --- */
+            .btn-mode {
+                  opacity: 0.72;
+                        transform: scale(0.96);
+                              transition: flex 0.25s ease, padding 0.25s ease, background 0.2s ease, opacity 0.2s ease, transform 0.2s ease, box-shadow 0.25s ease;
+                                  }
+                                      .btn-mode.active-tab {
+                                            opacity: 1;
+                                                  transform: scale(1.03);
+                                                        border: 2px solid #ffffff;
+                                                              box-shadow: 0 4px 14px rgba(0, 0, 0, 0.28), 0 0 0 3px rgba(26, 35, 126, 0.18);
+                                                                  }
+
+                                                                      /* --- Smooth Section Slide-in Animation --- */
+                                                                          @keyframes sectionSlideIn {
+                                                                                from {
+                                                                                        opacity: 0;
+                                                                                                transform: translateY(14px);
+                                                                                                      }
+                                                                                                            to {
+                                                                                                                    opacity: 1;
+                                                                                                                            transform: translateY(0);
+                                                                                                                                  }
+                                                                                                                                      }
+                                                                                                                                          .section-animate {
+                                                                                                                                                animation: sectionSlideIn 0.32s ease-out forwards;
+                                                                                                                                                    }
+
+                                                                                                                                                        /* --- Color-Coded Top Border & Subtitle Badge --- */
+                                                                                                                                                            .card {
+                                                                                                                                                                  transition: max-width 0.25s ease, padding 0.25s ease, border-top-color 0.3s ease;
+                                                                                                                                                                      }
+                                                                                                                                                                          .sub-title {
+                                                                                                                                                                                display: inline-block;
+                                                                                                                                                                                      margin-top: 6px;
+                                                                                                                                                                                            padding: 5px 14px;
+                                                                                                                                                                                                  border-radius: 16px;
+                                                                                                                                                                                                        font-size: 12.5px;
+                                                                                                                                                                                                              font-weight: 800;
+                                                                                                                                                                                                                    background: #e8eaf6;
+                                                                                                                                                                                                                          color: #1a237e;
+                                                                                                                                                                                                                                border: 1px solid #c5cae9;
+                                                                                                                                                                                                                                      transition: background 0.3s ease, color 0.3s ease, border-color 0.3s ease;
+                                                                                                                                                                                                                                          }
+                                                                                                                                                                                                                                        
   </style>
 </head>
 <body>
@@ -1270,12 +1315,44 @@ Address</label>
       return (s.pin && s.role === "admin");
     }
 
-    function setActiveTopTab(btnId) {
+        function setActiveTopTab(btnId) {
       ["scanToggleBtn", "chandaModeBtn", "manageModeBtn", "lookupModeBtn", "reportModeBtn", "authBtn"].forEach(id => {
         const el = document.getElementById(id);
         if (el) el.classList.toggle("active-tab", id === btnId);
       });
+
+      // Tab ke hisab se Card ka Top Border aur Subtitle Badge ka Color set karein
+      const themeMap = {
+        scanToggleBtn: { border: "#1a237e", bg: "#e8eaf6", text: "#1a237e", section: "attendanceSection" },
+        chandaModeBtn: { border: "#e65100", bg: "#fff3e0", text: "#e65100", section: "chandaSection" },
+        manageModeBtn: { border: "#1565c0", bg: "#e3f2fd", text: "#1565c0", section: "manageSection" },
+        lookupModeBtn: { border: "#00695c", bg: "#e0f2f1", text: "#00695c", section: "lookupSection" },
+        reportModeBtn: { border: "#6a1b9a", bg: "#f3e5f5", text: "#6a1b9a", section: "reportSection" },
+        authBtn:       { border: "#2e7d32", bg: "#e8f5e9", text: "#2e7d32", section: "" }
+      };
+
+      const theme = themeMap[btnId] || themeMap.scanToggleBtn;
+      const cardEl = document.querySelector(".card");
+      const subEl = document.getElementById("pageSubTitle");
+
+      if (cardEl) cardEl.style.borderTopColor = theme.border;
+      if (subEl) {
+        subEl.style.background = theme.bg;
+        subEl.style.color = theme.text;
+        subEl.style.borderColor = theme.border;
+      }
+
+      // Active section par smooth slide-in animation chalayein
+      if (theme.section) {
+        const secEl = document.getElementById(theme.section);
+        if (secEl) {
+          secEl.classList.remove("section-animate");
+          void secEl.offsetWidth; // Animation reset karne ke liye
+          secEl.classList.add("section-animate");
+        }
+      }
     }
+
 
     function forceLogoutLocal() {
       localStorage.removeItem("church_staff_pin");
